@@ -155,6 +155,9 @@ e gli eventi; `EVENTI_GESTIONE` crea e modifica eventi e voci.
 - Colori dal logo: nero (testo), blu (azioni, giroconti), verde (entrate), rosso (uscite, avvisi).
   Importi sempre col segno (+85,00 / −120,00). Modalità scura automatica.
 - Componenti ripetuti in frammenti Thymeleaf (`componenti.html`).
+- PWA: `static/manifest.webmanifest` (pubblico, tipo `application/manifest+json` impostato da
+  `web/TipiFile`), icone col logo in `static/img/` (`icon-180` apple-touch, `icon-192`/`icon-512`,
+  `icon-maskable-512` = logo ridotto all'80% per il ritaglio di Android). Ancora niente service worker (offline: punto 5).
 - Movimenti di un conto: navigazione per mese (dal mese del saldo iniziale a quello corrente)
   con i totali; Cassa e Banca raggruppati per giorno, Punto incontro una riga per serata
   (incasso, spostato in cassa, resta) che si apre sui movimenti. Niente paginazione numerata.
@@ -166,5 +169,5 @@ e gli eventi; `EVENTI_GESTIONE` crea e modifica eventi e voci.
 2. Storni, giustificativi con foto, remember me, inviti via email.
 3. Produzione, backup su R2, nameserver su Cloudflare. Avvio ufficiale: 1° gennaio 2027.
 4. Poi: soci e tesseramenti, chiusura esercizio, voce Modello D sulle categorie.
-5. Poi: PWA (manifest, Workbox, coda offline con IndexedDB), passkey, notifiche push,
+5. Poi: PWA (Workbox, coda offline con IndexedDB), passkey, notifiche push,
    documenti e verbali con PDF (Thymeleaf + OpenHTMLtoPDF `io.github.openhtmltopdf`).

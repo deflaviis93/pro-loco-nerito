@@ -9,6 +9,15 @@
     <meta name="csrf-header" th:if="${_csrf}" th:content="${_csrf.headerName}">
     <meta name="csrf-token" th:if="${_csrf}" th:content="${_csrf.token}">
     <title th:text="${titolo} + ' · Pro Loco Nerito'">Pro Loco Nerito</title>
+    <!-- App installabile (PWA): manifest, icone, colore della barra di sistema -->
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <link rel="icon" th:href="@{/img/icon-192.png}" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" th:href="@{/img/icon-180.png}">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#212529" media="(prefers-color-scheme: dark)">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Pro Loco">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/dist/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/font/bootstrap-icons.min.css}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
@@ -32,25 +41,23 @@
 
 <!-- Barra in alto (solo telefono) + menu laterale: drawer su telefono, fisso da tablet/PC -->
 <th:block th:fragment="menu">
-    <nav class="navbar border-bottom d-lg-none px-3">
+    <nav class="navbar justify-content-start gap-3 border-bottom d-lg-none px-3">
         <button class="btn btn-link text-body p-0" type="button"
                 data-bs-toggle="offcanvas" data-bs-target="#menuLaterale" aria-controls="menuLaterale"
                 aria-label="Apri il menu">
             <i class="bi bi-list fs-3"></i>
         </button>
-        <span class="navbar-brand mb-0 h1">Pro Loco Nerito</span>
+        <a class="navbar-brand m-0 p-0" th:href="@{/}"><img th:src="@{/img/logo.png}" class="logo" style="height: 32px" alt="Pro Loco Nerito"></a>
     </nav>
 
     <aside class="offcanvas-lg offcanvas-start border-end menu-laterale" tabindex="-1" id="menuLaterale">
         <div class="offcanvas-header">
-            <h5 class="offcanvas-title">Pro Loco Nerito</h5>
+            <a class="offcanvas-title" th:href="@{/}"><img th:src="@{/img/logo.png}" class="logo" style="height: 36px" alt="Pro Loco Nerito"></a>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas"
                     data-bs-target="#menuLaterale" aria-label="Chiudi"></button>
         </div>
         <div class="offcanvas-body d-flex flex-column p-3">
-            <a class="d-none d-lg-block fs-5 fw-semibold text-body text-decoration-none mb-3" th:href="@{/}">
-                Pro Loco Nerito
-            </a>
+            <a class="d-none d-lg-block mb-3" th:href="@{/}"><img th:src="@{/img/logo.png}" class="logo" style="height: 52px" alt="Pro Loco Nerito"></a>
             <ul class="nav nav-pills flex-column gap-1">
                 <li class="nav-item">
                     <a class="nav-link" th:href="@{/}"><i class="bi bi-house me-2"></i>Home</a>

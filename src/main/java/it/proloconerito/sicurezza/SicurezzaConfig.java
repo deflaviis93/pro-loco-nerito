@@ -15,7 +15,7 @@ public class SicurezzaConfig {
     SecurityFilterChain filtriSicurezza(HttpSecurity http) throws Exception {
         http
             .authorizeHttpRequests(richieste -> richieste
-                .requestMatchers("/login", "/error", "/favicon.ico",
+                .requestMatchers("/login", "/error", "/favicon.ico", "/manifest.webmanifest",
                                  "/webjars/**", "/css/**", "/js/**", "/img/**",
                                  "/actuator/health", "/actuator/health/**").permitAll()
                 // Si controllano i permessi, mai i ruoli (vedi CLAUDE.md). Nella cassa

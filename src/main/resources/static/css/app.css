@@ -136,3 +136,16 @@
 .metro-sforato .metro-pieno { background: var(--bs-danger); }
 
 .tabella-voci td { font-variant-numeric: tabular-nums; }
+
+/* Logo in alto a sinistra: l'immagine ha lo sfondo bianco, che in modalità scura
+   diventa una targhetta arrotondata */
+.logo {
+    display: block;
+    width: auto;
+    max-width: 100%;
+}
+[data-bs-theme="dark"] .logo {
+    background: #fff;
+    border-radius: .375rem;
+    padding: 2px 4px;
+}

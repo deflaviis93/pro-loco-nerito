@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="it" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{componenti :: head('Accesso')}"></head>
-<body class="d-flex align-items-center min-vh-100 bg-body-tertiary">
-<main class="container" style="max-width: 400px">
+<body class="d-flex flex-column min-vh-100 bg-body-tertiary">
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<main class="container my-auto py-4" style="max-width: 400px">
     <h1 class="h3 text-center mb-4">Pro Loco Nerito</h1>
 
     <div class="card shadow-sm">

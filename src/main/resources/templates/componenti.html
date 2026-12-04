@@ -21,6 +21,15 @@
 
 <body>
 
+<!-- Fascia di avviso per gli ambienti non di produzione (proprietà proloco.avviso-ambiente) -->
+<!-- (th:if viene valutato prima di th:with: per questo la proprietà è letta due volte) -->
+<div th:fragment="avviso-ambiente"
+     th:if="${@environment.getProperty('proloco.avviso-ambiente')}"
+     th:text="${@environment.getProperty('proloco.avviso-ambiente')}"
+     class="bg-warning text-dark text-center small fw-semibold py-1 w-100" role="status">
+    Ambiente di prova
+</div>
+
 <!-- Barra in alto (solo telefono) + menu laterale: drawer su telefono, fisso da tablet/PC -->
 <th:block th:fragment="menu">
     <nav class="navbar border-bottom d-lg-none px-3">

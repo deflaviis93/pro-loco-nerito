@@ -57,7 +57,18 @@ sotto-package per funzionalità (`sicurezza`, poi `cassa`, `soci`, ...). Lingua 
   Always Free inattive). Nello staging solo dati inventati, mai dati reali.
 - Immagine **pubblica** su GHCR (`ghcr.io/deflaviis93/pro-loco-nerito`): la VM fa pull
   senza credenziali. Pulizia automatica delle immagini senza tag; le release restano.
-- Da fare con lo staging: workflow di immagine, release e deploy.
+- Deploy: `deploy/compose.yaml` e `deploy/proloco-deploy`, copiati a mano sulla VM
+  (`/opt/proloco-<ambiente>/` e `/usr/local/bin/`): niente clone del repo sulla VM.
+  Porte locali: prod 8091, staging 8092. Il job `dockerfile` pubblica
+  `:sha-<commit>` sui push; `deploy-staging` (dopo test e build verdi, push su `develop`)
+  aggiunge `:staging` e lancia via SSH `proloco-deploy staging sha-<commit>`.
+  Segreti dell'environment `staging`: `DEPLOY_SSH_KEY`, `VM_HOST`, `VM_KNOWN_HOSTS`,
+  `VM_SSH_PORT` (host nei segreti per non comparire nei log pubblici).
+  Una chiave SSH per ambiente; `deploy` non è nel gruppo docker, sudo solo per lo script.
+- La VM è condivisa con altri progetti: niente operazioni globali su Docker (niente
+  `docker image prune -a`), solo sulle risorse `proloco-*`.
+- Profilo `staging`: fascia "Ambiente di prova" (proprietà `proloco.avviso-ambiente`).
+- Da fare: workflow di release (CalVer) e deploy di produzione.
 
 ## Repository pubblico
 

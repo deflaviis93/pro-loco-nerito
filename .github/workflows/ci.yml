@@ -1,6 +1,11 @@
-# Integrazione continua: test e build di prova dell'immagine su ogni PR e push.
-# I nomi dei job ("test", "dockerfile") sono i check obbligatori
-# nella protezione dei rami main e develop: se li cambi, aggiorna anche quella.
+# Integrazione continua e deploy dello staging.
+#
+#  - su ogni PR e push: test + build dell'immagine linux/arm64
+#  - su push a develop/main: l'immagine viene pubblicata su GHCR come :sha-<commit>
+#  - su push a develop, se test e build sono verdi: tag :staging e deploy via SSH
+#
+# I nomi dei job "test" e "dockerfile" sono i check obbligatori dei ruleset
+# main-rules e develop-rules: se li cambi, aggiorna anche quelli.
 name: CI
 
 on:
@@ -17,6 +22,9 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  IMMAGINE: ghcr.io/deflaviis93/pro-loco-nerito
 
 jobs:
   test:
@@ -44,22 +52,83 @@ jobs:
           path: target/surefire-reports/
           retention-days: 7
 
-  # Verifica che il Dockerfile compili per l'architettura della VM Oracle (ARM).
-  # Non pubblica niente: la pubblicazione su GHCR arriverà con lo staging.
+  # Immagine per l'architettura della VM Oracle (ARM), costruita su un runner ARM nativo.
+  # Sulle PR si costruisce soltanto; sui push a develop/main si pubblica come :sha-<commit>.
   dockerfile:
     name: dockerfile
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v4
+
+      - name: Login a GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build immagine linux/arm64
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64
-          push: false
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ env.IMMAGINE }}:sha-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy-staging:
+    name: deploy-staging
+    needs: [test, dockerfile]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: staging
+      url: ${{ vars.URL_APP }}
+    permissions:
+      contents: read
+      packages: write
+    # Mai due deploy dello staging contemporaneamente; quello in corso non si interrompe
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - name: Login a GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag :staging
+        run: docker buildx imagetools create -t "$IMMAGINE:staging" "$IMMAGINE:sha-$GITHUB_SHA"
+
+      # La chiave dell'utente deploy ha una forced command sulla VM: può solo lanciare
+      # proloco-deploy staging. L'unico dato inviato è il tag dell'immagine.
+      # Host e porta stanno nei segreti per non comparire nei log pubblici.
+      - name: Deploy sulla VM
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_SSH_PORT: ${{ secrets.VM_SSH_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              -o ConnectTimeout=20 \
+              -p "${VM_SSH_PORT:-22}" \
+              "deploy@$VM_HOST" "sha-$GITHUB_SHA"

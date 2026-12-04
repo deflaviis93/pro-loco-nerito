@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Riepilogo chiusura')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <h1 class="h4 mb-1">Riepilogo</h1>
+        <p class="text-body-secondary mb-3">
+            <span th:text="${conto.nome}">Punto incontro</span> ·
+            <span th:text="${@formato.dataEstesa(dati.data)}">venerdì 4 dicembre 2026</span>
+        </p>
+
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <div class="alert alert-warning" th:if="${r.ammanco()}" role="alert">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            In cassa ci sono <strong th:text="${@formato.euro(r.differenza)}">8,60 €</strong> in meno di quanto
+            dovrebbero. Ricontrolla banconote, monete e spese; se è giusto, l'ammanco viene registrato
+            come "Differenze di cassa".
+        </div>
+
+        <table class="table mb-3">
+            <tbody>
+            <tr>
+                <td>In cassa a inizio serata</td>
+                <td class="text-end text-nowrap" th:text="${@formato.euro(r.saldoInizio)}">103,60 €</td>
+            </tr>
+            <tr>
+                <td>Contato a fine serata
+                    <div class="small text-body-secondary">
+                        banconote <span th:text="${@formato.euro(r.banconote)}">235,00 €</span>,
+                        monete <span th:text="${@formato.euro(r.monete)}">41,60 €</span>
+                    </div>
+                </td>
+                <td class="text-end text-nowrap" th:text="${@formato.euro(r.contato)}">276,60 €</td>
+            </tr>
+            <tr th:each="s : ${dati.speseCompilate()}">
+                <td>Spesa: <span th:text="${s.descrizione}">ghiaccio</span>
+                    <div class="small text-body-secondary" th:text="${nomiCategorie[s.categoriaId]}">Acquisto bevande e snack</div>
+                </td>
+                <td class="text-end text-nowrap importo-uscita" th:text="${@formato.euroConSegno(s.importo.negate())}">−6,00 €</td>
+            </tr>
+            <tr class="fw-semibold">
+                <td>Incasso della serata</td>
+                <td class="text-end text-nowrap importo-entrata" th:text="${@formato.euroConSegno(r.incasso)}">+179,00 €</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <form method="post" th:object="${dati}" th:action="@{/cassa/chiusura/{id}/conferma(id=${conto.id})}" novalidate>
+            <!-- I dati inseriti viaggiano nascosti fino alla conferma -->
+            <input type="hidden" th:field="*{clientUuid}">
+            <input type="hidden" th:field="*{data}">
+            <input type="hidden" th:field="*{banconote}">
+            <input type="hidden" th:field="*{monete}">
+            <input type="hidden" th:field="*{note}">
+            <th:block th:each="s, i : *{spese}">
+                <input type="hidden" th:field="*{spese[__${i.index}__].descrizione}">
+                <input type="hidden" th:field="*{spese[__${i.index}__].importo}">
+                <input type="hidden" th:field="*{spese[__${i.index}__].categoriaId}">
+            </th:block>
+
+            <div class="card mb-3">
+                <div class="card-body">
+                    <label for="versato" class="form-label fw-semibold">
+                        Da versare a <span th:text="${versamentoA}">Cassa tesoriere</span> (€)
+                    </label>
+                    <div class="input-group">
+                        <input type="number" step="0.01" min="0" inputmode="decimal" class="form-control form-control-lg"
+                               th:field="*{versato}" th:errorclass="is-invalid">
+                        <button type="submit" class="btn btn-outline-secondary"
+                                th:formaction="@{/cassa/chiusura/{id}/riepilogo(id=${conto.id})}">Aggiorna</button>
+                    </div>
+                    <div class="invalid-feedback d-block" th:errors="*{versato}"></div>
+                    <div class="form-text">
+                        Proposta: le banconote oltre il fondo cassa di
+                        <span th:text="${@formato.euro(r.fondoCassa)}">40,00 €</span>
+                        (<span th:text="${@formato.euro(r.versatoProposto)}">195,00 €</span>).
+                    </div>
+                    <button type="submit" class="btn btn-link btn-sm px-0" name="lasciaTutto" value="1"
+                            th:formaction="@{/cassa/chiusura/{id}/riepilogo(id=${conto.id})}">
+                        Lascia tutto in cassa
+                    </button>
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <span>Resta in cassa per la prossima serata</span>
+                        <strong class="text-nowrap" th:text="${@formato.euro(r.rimaneInCassa)}">81,60 €</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="bi bi-check-lg me-1"></i>Conferma la chiusura
+                </button>
+                <button type="submit" class="btn btn-outline-secondary"
+                        th:formaction="@{/cassa/chiusura/{id}/modifica(id=${conto.id})}">
+                    <i class="bi bi-pencil me-1"></i>Correggi i dati
+                </button>
+            </div>
+            <p class="form-text mt-2">Dopo la conferma la chiusura non si può più modificare.</p>
+        </form>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

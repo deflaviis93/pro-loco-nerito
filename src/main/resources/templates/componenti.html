@@ -55,6 +55,12 @@
                 <li class="nav-item">
                     <a class="nav-link" th:href="@{/}"><i class="bi bi-house me-2"></i>Home</a>
                 </li>
+                <li class="nav-item" sec:authorize="hasAuthority('CASSA_SERALE')">
+                    <a class="nav-link" th:href="@{/cassa/chiusura}"><i class="bi bi-moon-stars me-2"></i>Chiusura serale</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasAuthority('CASSA_SCRITTURA')">
+                    <a class="nav-link" th:href="@{/cassa/conti}"><i class="bi bi-wallet2 me-2"></i>Conti</a>
+                </li>
             </ul>
 
             <div class="mt-auto pt-3 border-top" sec:authorize="isAuthenticated()">
@@ -71,6 +77,11 @@
         </div>
     </aside>
 </th:block>
+
+<!-- Messaggio di conferma dopo un redirect (flash attribute "messaggio") -->
+<div th:fragment="messaggi" th:if="${messaggio}" class="alert alert-success" role="status" th:text="${messaggio}">
+    Salvato.
+</div>
 
 <th:block th:fragment="script">
     <script th:src="@{/webjars/bootstrap/dist/js/bootstrap.bundle.min.js}"></script>

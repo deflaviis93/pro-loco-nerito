@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Chiusura serale')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <h1 class="h4 mb-3">Chiusura serale</h1>
+
+        <div class="alert alert-info" th:if="${conti.isEmpty()}">
+            Non c'è nessun conto da chiudere a fine serata. Il tesoriere deve prima indicare,
+            nella pagina dei conti, il fondo cassa del punto incontro e dove si versano i soldi.
+        </div>
+
+        <p th:unless="${conti.isEmpty()}" class="text-body-secondary">Quale cassa stai chiudendo?</p>
+        <div class="list-group">
+            <a th:each="c : ${conti}" th:href="@{/cassa/chiusura/{id}(id=${c.id})}"
+               class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
+                <span class="fw-semibold" th:text="${c.nome}">Punto incontro</span>
+                <i class="bi bi-chevron-right"></i>
+            </a>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

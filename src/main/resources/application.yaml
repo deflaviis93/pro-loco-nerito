@@ -45,3 +45,6 @@ proloco:
     nome: ${PROLOCO_ADMIN_NOME:}
     cognome: ${PROLOCO_ADMIN_COGNOME:}
     password: ${PROLOCO_ADMIN_PASSWORD:}
+
+# Date nei form in formato ISO (aaaa-mm-gg), quello dei campi <input type="date">
+spring.mvc.format.date: iso

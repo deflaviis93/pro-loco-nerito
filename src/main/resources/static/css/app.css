@@ -11,3 +11,12 @@
         flex-shrink: 0;
     }
 }
+
+/* Colonna di lettura comoda anche su schermi larghi */
+.contenuto {
+    max-width: 760px;
+}
+
+.importo-entrata { color: var(--cassa-entrata); }
+.importo-uscita { color: var(--cassa-uscita); }
+.importo-giroconto { color: var(--cassa-giroconto); }

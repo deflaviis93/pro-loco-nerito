@@ -17,6 +17,9 @@ public class SicurezzaConfig {
                 .requestMatchers("/login", "/error", "/favicon.ico",
                                  "/webjars/**", "/css/**", "/js/**", "/img/**",
                                  "/actuator/health", "/actuator/health/**").permitAll()
+                // Si controllano i permessi, mai i ruoli (vedi CLAUDE.md)
+                .requestMatchers("/cassa/conti/**").hasAuthority("CASSA_SCRITTURA")
+                .requestMatchers("/cassa/chiusura/**").hasAuthority("CASSA_SERALE")
                 .anyRequest().authenticated())
             .formLogin(login -> login
                 .loginPage("/login")

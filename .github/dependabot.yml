@@ -1,0 +1,50 @@
+# Aggiornamenti automatici delle dipendenze: una PR a settimana per ecosistema,
+# con gli aggiornamenti raggruppati. La CI le testa prima del merge.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Rome
+    groups:
+      maven:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    labels: [dipendenze]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Rome
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [dipendenze]
+
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Rome
+    labels: [dipendenze]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Rome
+    ignore:
+      # Postgres resta sulla 16 finché non si decide un aggiornamento di major
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+    labels: [dipendenze]

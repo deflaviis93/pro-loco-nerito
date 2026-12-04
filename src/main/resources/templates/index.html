@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{componenti :: head('Home')}"></head>
+<body>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4">
+        <h1 class="h3">Ciao, <span sec:authentication="principal.nome">Mario</span></h1>
+        <p class="text-body-secondary">La gestione della cassa arriva presto.</p>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

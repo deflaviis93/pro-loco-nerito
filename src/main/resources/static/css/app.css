@@ -1,0 +1,13 @@
+/* Colori dal logo: nero (testo), blu (azioni, giroconti), verde (entrate), rosso (uscite, avvisi) */
+:root {
+    --cassa-entrata: var(--bs-success);
+    --cassa-uscita: var(--bs-danger);
+    --cassa-giroconto: var(--bs-primary);
+}
+
+@media (min-width: 992px) {
+    .menu-laterale {
+        width: 250px;
+        flex-shrink: 0;
+    }
+}

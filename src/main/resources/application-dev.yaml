@@ -1,0 +1,10 @@
+# Profilo di sviluppo locale: legge le password dal file .env nella radice del progetto
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  thymeleaf:
+    cache: false
+
+logging:
+  level:
+    it.proloconerito: debug

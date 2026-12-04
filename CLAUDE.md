@@ -1,0 +1,136 @@
+# Pro Loco Nerito APS
+
+Web app "ProLocoNerito" (PWA, mobile first), gestionale della Pro Loco Nerito APS:
+la cassa è la prima funzionalità, poi soci, documenti, verbali. Associazione
+(Nerito di Crognaleto, TE), di promozione sociale iscritta al RUNTS.
+Package Java `it.proloconerito`, un
+sotto-package per funzionalità (`sicurezza`, poi `cassa`, `soci`, ...). Lingua del progetto: italiano
+(codice, tabelle, UI e commenti in italiano).
+
+## Stack
+
+- Java + Spring Boot (monolite), Spring Security, Thymeleaf (HTML5), HTMX
+- Bootstrap 5.3 via WebJars (niente build JavaScript)
+- PostgreSQL 16, migrazioni con Flyway (`src/main/resources/db/migration`)
+- Test con Testcontainers (Postgres vero, mai H2)
+- Docker / Docker Compose; immagine dal `Dockerfile` multi-stage (niente buildpack).
+  Locale: `docker compose up -d db` (app da IDE, il profilo `dev` legge `.env`)
+  oppure `docker compose up -d --build` (tutto). Su Fedora il bind mount richiede `:z` (SELinux).
+- Deploy su VM Oracle Cloud Always Free (ARM → immagini `linux/arm64`),
+  app esposta solo con Cloudflare Tunnel (nessuna porta web aperta). SSH diretto
+  sulla 22, solo chiavi, niente root; `unattended-upgrades`.
+- Dominio della Pro Loco registrato su Aruba (hosting Basic solo PHP: lì resta
+  il sito vetrina e la posta). Nameserver da spostare su Cloudflare;
+  `cassa.<dominio>` → tunnel. Email dell'app via SMTP Aruba (`smtps.aruba.it:465`,
+  casella `noreply@`).
+- Backup: `pg_dump` giornaliero, cifrato, copiato su Cloudflare R2.
+
+## Git e ambienti
+
+- Rami: `main` (produzione), `develop` (staging), `feature/*` da `develop`,
+  `hotfix/*` da `main`. Niente push diretti su `main` e `develop`: solo PR con test verdi.
+- Profili Spring: `dev`, `staging`, `prod`. Segreti solo in variabili d'ambiente / `.env` (in `.gitignore`).
+- GitHub Actions (`.github/workflows/ci.yml`): job `test` (`./mvnw verify` con Testcontainers)
+  e `dockerfile` (build di prova `linux/arm64` su runner ARM) su ogni PR e push.
+  Sono i check obbligatori del ruleset "Protezione main e develop" (PR obbligatoria,
+  0 approvazioni, niente force push): se rinomini i job, aggiorna il ruleset.
+- Dependabot settimanale verso `develop` (Maven, actions, Docker; Postgres resta sulla 16).
+- Versioni: **ogni merge su `main` è una release**, numerata in **CalVer automatico**
+  `AAAA.M.N` (es. 2027.1.0, 2027.1.1, 2027.3.0: N riparte da 0 ogni mese), calcolata dalla CI
+  dall'ultimo tag. Per ogni release: immagine `:AAAA.M.N` + `:latest`, tag git `vAAAA.M.N`,
+  GitHub Release con note generate dalle PR. Versione nel pom via `${revision}`.
+  PR verso `main` con merge commit (mai squash), verso `develop` squash.
+- Deploy da GitHub Actions via SSH con l'utente `deploy` della VM: la sua chiave ha una
+  forced command in `authorized_keys` (può solo lanciare `deploy.sh staging|prod`, niente
+  shell né tunnel); host key fissata nei segreti; segreti negli environment GitHub
+  `staging` e `production`. `deploy.sh`: backup → pull → up → health check; se fallisce
+  NON fa rollback automatico (lo schema Flyway è già cambiato): job rosso, ripristino a mano.
+  - staging: automatico a ogni push su `develop` (immagine `:staging`);
+  - produzione: dopo la release su `main`, attende l'approvazione con un clic
+    sull'environment `production` (per non riavviare durante una serata).
+- Staging e produzione sulla **stessa VM**: due progetti compose (`proloco-staging`,
+  `proloco-prod`), due database distinti, due hostname nel tunnel, limiti di memoria per
+  container. Account Oracle da passare a Pay As You Go (evita il recupero delle istanze
+  Always Free inattive). Nello staging solo dati inventati, mai dati reali.
+- Immagine **pubblica** su GHCR (`ghcr.io/deflaviis93/pro-loco-nerito`): la VM fa pull
+  senza credenziali. Pulizia automatica delle immagini senza tag; le release restano.
+- Da fare con lo staging: workflow di immagine, release e deploy.
+
+## Repository pubblico
+
+Il repository è e resta **pubblico**. Mai dati veri nel repo: niente nomi di soci, importi
+reali, documenti o verbali dell'associazione, nemmeno nei test, nei dati iniziali delle
+migrazioni o negli esempi. Segreti solo in `.env` / variabili d'ambiente / segreti GitHub.
+Niente informazioni di sicurezza fisica (dove e quanti contanti, chi li custodisce): i dettagli
+operativi stanno in `CLAUDE.local.md`, che non va nel repository. Commit con l'email noreply
+di GitHub (impostata in `git config --local user.email`).
+
+## Modello dei dati (bozza in docs/bozze-sql, da portare in migrazioni un pezzo alla volta)
+
+- **conti** = DOVE sono i soldi: punto incontro, cassa contanti del tesoriere,
+  conto corrente, eventuali fondi contanti separati per un evento (da disattivare a
+  evento chiuso). Hanno `saldo_iniziale` + `data_saldo_iniziale`.
+- **eventi** = A COSA sono destinati i soldi. `vincolato = true` per i fondi che si
+  portano avanti negli anni (Fuoco di Natale). Movimento senza evento = fondo generale.
+- **categorie** = tipo di entrata/uscita (in futuro: voce del Modello D del rendiconto per cassa).
+- **movimenti**: entrata (`conto_da` NULL), uscita (`conto_a` NULL),
+  giroconto (entrambi valorizzati, categoria NULL). `importo > 0`, `client_uuid`
+  generato dal client (idempotenza per la coda offline), `storno_di` per le correzioni.
+  **Non si cancellano e non si modificano data/importo/conti: si storna** (V2: trigger + permessi).
+  Va controllato nel service Java che la categoria sia coerente col tipo di movimento.
+- **chiusure_cassa**: chiusura serale del punto incontro con `banconote`, `monete`,
+  `contato` (generato) e `saldo_calcolato`. Immutabili tranne la nota.
+- **giustificativi** + **giustificativi_file**: scontrini/fatture/ricevute (più pagine),
+  `numero_prog` da scrivere a penna sulla carta. Foto compresse nel browser,
+  salvate su storage (interfaccia `DocumentStorage`: disco/bytea ora, R2 poi).
+  `movimenti.motivo_senza_documento` per le spese senza scontrino.
+- **utenti**, **ruoli**, **permessi**, **ruoli_permessi**, **utenti_ruoli** (V1). Il primo
+  amministratore lo crea l'app al primo avvio dalle variabili `PROLOCO_ADMIN_*` (solo se
+  `utenti` è vuota): niente dati personali nelle migrazioni. Login con username o email.
+- Da fare: **persistent_logins** (remember me di Spring,
+  JdbcTokenRepositoryImpl), **token_utente** (inviti e reset password: si salva solo l'hash).
+- Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
+- Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
+  movimenti e chiusure). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
+
+## Regole di dominio
+
+- Il bar del punto incontro NON è una cassa separata: è il conto "Punto incontro".
+  A fine serata resta un fondo cassa in banconote più gli spicci: l'importo del fondo è un
+  **parametro configurabile dell'app, mai scritto nel codice**. Le banconote in più vanno
+  alla cassa del tesoriere (giroconto); gli spicci si tolgono solo quando sono troppi.
+- Schermata "Chiusura serale": l'utente inserisce banconote, monete ed eventuali spese
+  pagate dal cassetto; l'app calcola l'incasso (contato − saldo di inizio serata + spese),
+  propone l'importo da versare alla cassa del tesoriere, e con una conferma scrive: entrata "Incasso bar",
+  eventuali uscite, riga in `chiusure_cassa`, giroconto verso la cassa del tesoriere.
+- Nessun inventario delle consumazioni: scelta voluta, troppo oneroso.
+- Registrazione utenti NON aperta: li crea l'amministratore e manda un link di invito
+  (stesso meccanismo del reset password).
+- Soldi: `BigDecimal` in Java, `numeric(12,2)` nel DB, mai `double`.
+
+## Ruoli (bozza, da far approvare dal direttivo)
+
+Usare permessi (`CASSA_LETTURA`, `CASSA_SCRITTURA`, `SOCI_LETTURA`, `DOCUMENTI_CARICA`,
+`VERBALI_SCRITTURA`, ...) assegnati ai ruoli, non controlli sui ruoli nel codice.
+- SOCIO: documenti, rendiconti approvati, avvisi, eventi, propria tessera. Niente dati personali altrui, niente movimenti di dettaglio.
+- CASSA_SERALE: chiusura serale e saldo del punto incontro.
+- Consigliere: lettura completa di cassa e soci.
+- TESORIERE: cassa completa. PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
+
+## UI
+
+- Mobile first, menu laterale (offcanvas Bootstrap `offcanvas-lg`: drawer su telefono,
+  barra fissa da tablet/PC), pulsante "+" contestuale in basso a destra.
+- Colori dal logo: nero (testo), blu (azioni, giroconti), verde (entrate), rosso (uscite, avvisi).
+  Importi sempre col segno (+85,00 / −120,00). Modalità scura automatica.
+- Componenti ripetuti in frammenti Thymeleaf (`componenti.html`).
+
+## Roadmap
+
+1. ADESSO: scaffold, Flyway V1+V2, login form, registrazione movimenti, saldi,
+   chiusura serale, deploy su staging. Obiettivo: registrare l'incasso di una serata dal telefono.
+2. Storni, giustificativi con foto, remember me, inviti via email.
+3. Produzione, backup su R2, nameserver su Cloudflare. Avvio ufficiale: 1° gennaio 2027.
+4. V3+: soci e tesseramenti, chiusura esercizio, voce Modello D sulle categorie.
+5. Poi: PWA (manifest, Workbox, coda offline con IndexedDB), passkey, notifiche push,
+   documenti e verbali con PDF (Thymeleaf + OpenHTMLtoPDF `io.github.openhtmltopdf`).

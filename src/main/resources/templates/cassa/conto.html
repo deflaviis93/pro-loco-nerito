@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head(${conto} ? 'Modifica conto' : 'Nuovo conto')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="@{/cassa/conti}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Conti</a>
+        <h1 class="h4 mt-2 mb-3" th:text="${conto} ? ${conto.nome} : 'Nuovo conto'">Nuovo conto</h1>
+
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <form method="post" th:object="${form}" novalidate
+              th:action="${conto} ? @{/cassa/conti/{id}(id=${conto.id})} : @{/cassa/conti}">
+
+            <div class="mb-3">
+                <label for="nome" class="form-label">Nome</label>
+                <input type="text" class="form-control" th:field="*{nome}" th:errorclass="is-invalid"
+                       placeholder="Es. Punto incontro" maxlength="60" required>
+                <div class="invalid-feedback" th:errors="*{nome}"></div>
+            </div>
+
+            <!-- Con registrazioni già presenti, tipo e saldo iniziale non si cambiano più -->
+            <th:block th:with="bloccato=${conto != null and conto.haRegistrazioni}">
+                <div class="mb-3">
+                    <label for="tipo" class="form-label">Tipo</label>
+                    <select class="form-select" th:field="*{tipo}" th:disabled="${bloccato}">
+                        <option value="CONTANTI">Contanti</option>
+                        <option value="BANCA">Banca</option>
+                    </select>
+                    <input type="hidden" th:if="${bloccato}" th:field="*{tipo}">
+                </div>
+
+                <div class="row g-3 mb-1">
+                    <div class="col-6">
+                        <label for="saldoIniziale" class="form-label">Saldo iniziale (€)</label>
+                        <input type="number" step="0.01" inputmode="decimal" class="form-control"
+                               th:field="*{saldoIniziale}" th:errorclass="is-invalid" th:readonly="${bloccato}">
+                        <div class="invalid-feedback" th:errors="*{saldoIniziale}"></div>
+                    </div>
+                    <div class="col-6">
+                        <label for="dataSaldoIniziale" class="form-label">alla data del</label>
+                        <input type="date" class="form-control" th:field="*{dataSaldoIniziale}"
+                               th:errorclass="is-invalid" th:readonly="${bloccato}">
+                        <div class="invalid-feedback" th:errors="*{dataSaldoIniziale}"></div>
+                    </div>
+                </div>
+                <div class="form-text mb-3" th:if="${bloccato}">
+                    Il conto ha già delle registrazioni: tipo e saldo iniziale non si possono più cambiare.
+                </div>
+            </th:block>
+
+            <fieldset class="border rounded p-3 mb-3">
+                <legend class="fs-6 fw-semibold float-none w-auto px-1 mb-0">Chiusura serale</legend>
+                <p class="form-text mt-0">Solo per i conti in contanti che si chiudono a fine serata,
+                    come il punto incontro. Per gli altri lascia vuoto.</p>
+                <div class="row g-3">
+                    <div class="col-sm-5">
+                        <label for="fondoCassa" class="form-label">Fondo cassa (€)</label>
+                        <input type="number" step="0.01" min="0" inputmode="decimal" class="form-control"
+                               th:field="*{fondoCassa}" th:errorclass="is-invalid">
+                        <div class="invalid-feedback" th:errors="*{fondoCassa}"></div>
+                    </div>
+                    <div class="col-sm-7">
+                        <label for="contoVersamentoId" class="form-label">Versamento verso</label>
+                        <select class="form-select" th:field="*{contoVersamentoId}" th:errorclass="is-invalid">
+                            <option value="">—</option>
+                            <option th:each="c : ${altriConti}" th:value="${c.id}" th:text="${c.nome}">Cassa tesoriere</option>
+                        </select>
+                        <div class="invalid-feedback" th:errors="*{contoVersamentoId}"></div>
+                    </div>
+                </div>
+            </fieldset>
+
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" th:field="*{attivo}">
+                <label class="form-check-label" for="attivo1">Attivo</label>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100">Salva</button>
+        </form>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

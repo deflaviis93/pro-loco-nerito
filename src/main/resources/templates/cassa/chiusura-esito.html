@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Chiusura registrata')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <div class="alert alert-success d-flex align-items-center" role="status">
+            <i class="bi bi-check-circle-fill fs-4 me-2"></i>
+            <div>Chiusura registrata.</div>
+        </div>
+
+        <h1 class="h5 mb-1" th:text="${chiusura.conto}">Punto incontro</h1>
+        <p class="text-body-secondary small mb-3">
+            Serata di <span th:text="${@formato.dataEstesa(chiusura.data)}">venerdì 4 dicembre 2026</span>
+            · registrata da <span th:text="${chiusura.registratoDa}">Mario Rossi</span>
+        </p>
+
+        <div class="row g-2 mb-3 text-center">
+            <div class="col-4">
+                <div class="border rounded p-2 h-100">
+                    <div class="small text-body-secondary">Incasso</div>
+                    <div class="fw-semibold importo-entrata" th:text="${@formato.euro(chiusura.incasso)}">179,00 €</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="border rounded p-2 h-100">
+                    <div class="small text-body-secondary">Versato</div>
+                    <div class="fw-semibold importo-giroconto" th:text="${@formato.euro(chiusura.versato)}">195,00 €</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="border rounded p-2 h-100">
+                    <div class="small text-body-secondary">Resta in cassa</div>
+                    <div class="fw-semibold" th:text="${@formato.euro(chiusura.rimaneInCassa())}">81,60 €</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-warning" th:if="${chiusura.differenza.signum() > 0}">
+            Ammanco registrato: <strong th:text="${@formato.euro(chiusura.differenza)}">8,60 €</strong>
+        </div>
+
+        <h2 class="h6">Movimenti registrati</h2>
+        <ul class="list-group mb-3">
+            <li th:each="m : ${movimenti}" class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <div th:text="${m.descrizione ?: m.categoria}">Incasso bar</div>
+                    <div class="small text-body-secondary"
+                         th:text="${m.contoDa != null and m.contoA != null} ? ${'verso ' + m.contoVersamento} : ${m.categoria}">Incasso bar</div>
+                </div>
+                <span class="text-nowrap fw-semibold"
+                      th:with="giroconto=${m.contoDa != null and m.contoA != null}, entrata=${m.contoDa == null}"
+                      th:classappend="${giroconto} ? 'importo-giroconto' : (${entrata} ? 'importo-entrata' : 'importo-uscita')"
+                      th:text="${giroconto} ? ${@formato.euro(m.importo)} : (${entrata} ? ${@formato.euroConSegno(m.importo)} : ${@formato.euroConSegno(m.importo.negate())})">+179,00 €</span>
+            </li>
+        </ul>
+
+        <p class="small" th:if="${chiusura.note}"><strong>Note:</strong> <span th:text="${chiusura.note}"></span></p>
+
+        <a th:href="@{/}" class="btn btn-outline-primary w-100">Torna alla home</a>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

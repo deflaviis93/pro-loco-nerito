@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Conti')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h1 class="h4 mb-0">Conti</h1>
+            <a class="btn btn-primary" th:href="@{/cassa/conti/nuovo}"><i class="bi bi-plus-lg me-1"></i>Nuovo conto</a>
+        </div>
+        <div th:replace="~{componenti :: messaggi}"></div>
+
+        <p class="text-body-secondary small">
+            Dove si trovano fisicamente i soldi. I conti con un fondo cassa si chiudono a fine serata.
+        </p>
+
+        <div class="alert alert-info" th:if="${conti.isEmpty()}">
+            Non ci sono ancora conti. Per la chiusura serale servono almeno il conto del punto incontro
+            (con il fondo cassa) e il conto dove si versano i soldi.
+        </div>
+
+        <div class="list-group">
+            <a th:each="c : ${conti}" th:href="@{/cassa/conti/{id}(id=${c.id})}"
+               class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+               th:classappend="${c.attivo} ? '' : 'text-body-secondary'">
+                <div>
+                    <div class="fw-semibold" th:text="${c.nome}">Punto incontro</div>
+                    <div class="small text-body-secondary">
+                        <span th:text="${c.tipo == 'BANCA'} ? 'Banca' : 'Contanti'">Contanti</span>
+                        <span th:if="${c.conChiusura()}"> · chiusura serale, fondo
+                            <span th:text="${@formato.euro(c.fondoCassa)}">40,00 €</span></span>
+                        <span th:unless="${c.attivo}" class="badge text-bg-secondary ms-1">non attivo</span>
+                    </div>
+                </div>
+                <span class="fs-5 fw-semibold text-nowrap" th:text="${@formato.euro(c.saldo)}">81,60 €</span>
+            </a>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

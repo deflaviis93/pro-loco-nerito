@@ -2,7 +2,7 @@
 # =====================================================================
 #  Deploy di un ambiente della Pro Loco sulla VM.
 #
-#  Installato da installa-vm.sh in /usr/local/bin/proloco-deploy (root:root 755).
+#  Installato a mano in /usr/local/bin/proloco-deploy (root:root 755).
 #  Lo lancia GitHub Actions via SSH con l'utente "deploy", la cui chiave ha
 #  una forced command in authorized_keys, per esempio:
 #

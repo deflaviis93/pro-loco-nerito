@@ -1,5 +1,5 @@
 # Compose della VM, uguale per staging e produzione.
-# installa-vm.sh lo copia in /opt/proloco-<ambiente>/; lo usa proloco-deploy con:
+# Va copiato a mano in /opt/proloco-<ambiente>/; lo usa proloco-deploy con:
 #   --env-file .env (segreti e impostazioni) --env-file immagine.env (tag in esercizio)
 # Ogni ambiente è un progetto compose separato (proloco-staging, proloco-prod)
 # con il suo database: niente in comune tra i due.

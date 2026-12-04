@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: pro-loco-nerito
+  profiles:
+    default: dev
+
+  # Runtime: utente applicativo, senza DELETE su movimenti e chiusure
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/proloconerito}
+    username: ${DB_APP_USER:proloco_app}
+    password: ${DB_APP_PASSWORD}
+
+  # Migrazioni: proprietario dello schema
+  flyway:
+    user: ${DB_OWNER_USER:proloco_owner}
+    password: ${DB_OWNER_PASSWORD}
+    placeholders:
+      app_user: ${DB_APP_USER:proloco_app}
+
+  thymeleaf:
+    cache: true
+
+server:
+  forward-headers-strategy: framework   # dietro Cloudflare Tunnel
+  servlet:
+    session:
+      cookie:
+        same-site: lax
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# Primo amministratore: usato solo se la tabella utenti è vuota
+proloco:
+  admin:
+    username: ${PROLOCO_ADMIN_USERNAME:}
+    email: ${PROLOCO_ADMIN_EMAIL:}
+    nome: ${PROLOCO_ADMIN_NOME:}
+    cognome: ${PROLOCO_ADMIN_COGNOME:}
+    password: ${PROLOCO_ADMIN_PASSWORD:}

@@ -1,0 +1,35 @@
+package it.proloconerito.sicurezza;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class SicurezzaConfig {
+
+    @Bean
+    SecurityFilterChain filtriSicurezza(HttpSecurity http) throws Exception {
+        http
+            .authorizeHttpRequests(richieste -> richieste
+                .requestMatchers("/login", "/error", "/favicon.ico",
+                                 "/webjars/**", "/css/**", "/js/**", "/img/**",
+                                 "/actuator/health", "/actuator/health/**").permitAll()
+                .anyRequest().authenticated())
+            .formLogin(login -> login
+                .loginPage("/login")
+                .defaultSuccessUrl("/", false)
+                .permitAll())
+            .logout(logout -> logout
+                .logoutSuccessUrl("/login?logout"));
+        return http.build();
+    }
+
+    /** bcrypt, con prefisso {bcrypt} nell'hash: si potrà cambiare algoritmo senza migrazioni. */
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+}

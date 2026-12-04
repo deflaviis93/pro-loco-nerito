@@ -1,0 +1,65 @@
+# Integrazione continua: test e build di prova dell'immagine su ogni PR e push.
+# I nomi dei job ("test", "dockerfile") sono i check obbligatori
+# nella protezione dei rami main e develop: se li cambi, aggiorna anche quella.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+# Su una PR, un nuovo push annulla l'esecuzione precedente
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # Testcontainers usa il Docker già presente sul runner (Postgres vero)
+      - name: Build e test
+        run: ./mvnw -B -ntp verify
+
+      - name: Report dei test
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: report-test
+          path: target/surefire-reports/
+          retention-days: 7
+
+  # Verifica che il Dockerfile compili per l'architettura della VM Oracle (ARM).
+  # Non pubblica niente: la pubblicazione su GHCR arriverà con lo staging.
+  dockerfile:
+    name: dockerfile
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build immagine linux/arm64
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

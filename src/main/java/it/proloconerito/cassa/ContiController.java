@@ -35,10 +35,13 @@ public class ContiController {
     private final AccessoConti accesso;
     private final CalendarioCassa calendario;
     private final Formato formato;
+    private final EventiRepository eventi;
 
     public ContiController(ContiRepository conti, MovimentiRepository movimenti, ConteggioService conteggi,
-                           AccessoConti accesso, CalendarioCassa calendario, Formato formato) {
+                           AccessoConti accesso, CalendarioCassa calendario, Formato formato,
+                           EventiRepository eventi) {
         this.formato = formato;
+        this.eventi = eventi;
         this.conti = conti;
         this.movimenti = movimenti;
         this.conteggi = conteggi;
@@ -59,6 +62,10 @@ public class ContiController {
         int attiviInTutto = (int) tutti.stream().filter(Conto::attivo).count();
         RiepilogoConti r = RiepilogoConti.di(visibili, attiviInTutto);
         model.addAttribute("r", r);
+        // Quanto del totale è destinato ai fondi vincolati (es. Natale): solo con la vista completa
+        if (r.completo()) {
+            model.addAttribute("vincolati", eventi.vincolati());
+        }
         // Testo del fumetto sui segmenti della barra (Thymeleaf non permette espressioni negli attributi data-*)
         model.addAttribute("etichette", r.attivi().stream().collect(Collectors.toMap(Conto::id,
                 c -> c.nome() + " · " + formato.euro(c.saldo()) + " (" + formato.percentuale(r.quota(c)) + ")")));

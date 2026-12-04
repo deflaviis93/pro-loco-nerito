@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head(${evento} ? 'Modifica evento' : 'Nuovo evento')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="${evento} ? @{/eventi/{id}(id=${evento.id})} : @{/eventi}" class="small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> <span th:text="${evento} ? ${evento.nome} : 'Eventi'">Eventi</span></a>
+        <h1 class="h4 mt-2 mb-3" th:text="${evento} ? 'Modifica evento' : 'Nuovo evento'">Nuovo evento</h1>
+        <div th:replace="~{componenti :: messaggi}"></div>
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <form method="post" th:object="${form}" novalidate
+              th:action="${evento} ? @{/eventi/{id}(id=${evento.id})} : @{/eventi}">
+            <div class="mb-3">
+                <label for="nome" class="form-label">Nome</label>
+                <input type="text" class="form-control" th:field="*{nome}" th:errorclass="is-invalid"
+                       placeholder="Es. Natale" maxlength="60" required>
+                <div class="invalid-feedback" th:errors="*{nome}"></div>
+            </div>
+
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" th:field="*{vincolato}">
+                <label class="form-check-label" for="vincolato1">Fondo vincolato</label>
+                <div class="form-text mt-0">Si porta avanti negli anni: quello che avanza resta all'evento
+                    e non è disponibile per altre spese.</div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label for="dataInizio" class="form-label">Inizio</label>
+                    <input type="date" class="form-control" th:field="*{dataInizio}" th:errorclass="is-invalid">
+                    <div class="invalid-feedback" th:errors="*{dataInizio}"></div>
+                </div>
+                <div class="col-6">
+                    <label for="dataFine" class="form-label">Fine</label>
+                    <input type="date" class="form-control" th:field="*{dataFine}" th:errorclass="is-invalid">
+                    <div class="invalid-feedback" th:errors="*{dataFine}"></div>
+                </div>
+                <div class="form-text mt-1">Facoltative: per un fondo che continua negli anni lasciale vuote.</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="note" class="form-label">Note</label>
+                <textarea class="form-control" rows="2" maxlength="500" th:field="*{note}" th:errorclass="is-invalid"></textarea>
+                <div class="invalid-feedback" th:errors="*{note}"></div>
+            </div>
+
+            <div class="form-check mb-4" th:if="${evento}">
+                <input class="form-check-input" type="checkbox" th:field="*{attivo}">
+                <label class="form-check-label" for="attivo1">Attivo</label>
+                <div class="form-text mt-0">Un evento archiviato non si può più scegliere per i nuovi movimenti.</div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100" th:text="${evento} ? 'Salva' : 'Crea evento'">Salva</button>
+        </form>
+
+        <!-- Voci: le parti dell'evento -->
+        <section th:if="${evento}" id="voci" class="mt-5">
+            <h2 class="h5">Voci</h2>
+            <p class="form-text mt-0">Le parti dell'evento, per vedere entrate e spese di ciascuna
+                (es. carretto bevande, fuoco, addobbi). Non si cancellano: si archiviano.</p>
+            <div class="alert alert-danger" th:if="${erroreVoce}" th:text="${erroreVoce}" role="alert"></div>
+
+            <ul class="list-group mb-3" th:unless="${voci.isEmpty()}">
+                <li th:each="v : ${voci}" class="list-group-item d-flex justify-content-between align-items-center"
+                    th:classappend="${v.attiva} ? '' : 'text-body-secondary'">
+                    <span>
+                        <span th:text="${v.nome}">Carretto bevande</span>
+                        <span th:unless="${v.attiva}" class="badge text-bg-secondary ms-1">archiviata</span>
+                    </span>
+                    <form method="post" th:action="@{/eventi/{id}/voci/{v}(id=${evento.id},v=${v.id})}">
+                        <input type="hidden" name="attiva" th:value="${!v.attiva}">
+                        <button type="submit" class="btn btn-sm btn-link" th:text="${v.attiva} ? 'Archivia' : 'Riattiva'">Archivia</button>
+                    </form>
+                </li>
+            </ul>
+
+            <form method="post" th:action="@{/eventi/{id}/voci(id=${evento.id})}" class="d-flex gap-2">
+                <label for="nuovaVoce" class="visually-hidden">Nuova voce</label>
+                <input type="text" id="nuovaVoce" name="nome" class="form-control" maxlength="60"
+                       placeholder="Nuova voce, es. Carretto bevande" required>
+                <button type="submit" class="btn btn-outline-primary text-nowrap"><i class="bi bi-plus-lg me-1"></i>Aggiungi</button>
+            </form>
+        </section>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

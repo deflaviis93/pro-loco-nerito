@@ -15,6 +15,11 @@
             <div id="titolo-totale" class="text-body-secondary"
                  th:text="${r.completo} ? 'Totale della Pro Loco' : 'Totale dei tuoi conti'">Totale della Pro Loco</div>
             <div class="totale-hero" th:text="${@formato.euro(r.totale)}">2.315,40 €</div>
+            <div class="small text-body-secondary" th:if="${vincolati != null and vincolati.signum() > 0}">
+                di cui <a th:href="@{/eventi}" class="link-secondary">vincolati per eventi</a>
+                <strong th:text="${@formato.euro(vincolati)}">1.240,00 €</strong> · liberi
+                <strong th:text="${@formato.euro(r.totale.subtract(vincolati))}">1.075,40 €</strong>
+            </div>
 
             <!-- Come si divide il totale: barra sottile, le card sotto fanno da legenda -->
             <div th:if="${r.conBarra()}" class="barra-quote mt-2" role="img"

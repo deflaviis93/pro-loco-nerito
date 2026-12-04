@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.GrantedAuthority;
@@ -52,6 +53,9 @@ class CassaWebTest {
 
     @Autowired
     CategorieRepository categorie;
+
+    @Autowired
+    JdbcClient jdbc;
 
     /** Utente in sessione con i soli permessi indicati (l'id è quello dell'amministratore di prova). */
     private UtenteAutenticato utente(String... permessi) {
@@ -116,6 +120,67 @@ class CassaWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Totale dei tuoi conti")))
                 .andExpect(content().string(not(containsString("/cassa/conti/" + fisso(Conto.PUNTO_INCONTRO) + "\""))));
+    }
+
+    @Test
+    void ilTesoriereCreaUnEventoConLeVociERegistraUnaSpesa() throws Exception {
+        var tesoriere = user(utente("CASSA_LETTURA", "EVENTI_GESTIONE", PERMESSO_CASSA));
+        String nome = "Natale " + UUID.randomUUID().toString().substring(0, 8);
+
+        String modifica = mvc.perform(post("/eventi").with(tesoriere).with(csrf())
+                        .param("nome", nome).param("vincolato", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+        assertThat(modifica).endsWith("/modifica");
+        String base = modifica.replace("/modifica", "");
+        mvc.perform(post(base + "/voci").with(tesoriere).with(csrf()).param("nome", "Carretto bevande"))
+                .andExpect(redirectedUrl(modifica + "#voci"));
+        mvc.perform(get(modifica).with(tesoriere))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Carretto bevande")));
+
+        // Nel form della spesa l'evento e la sua voce si scelgono da un menu
+        long cassa = prova.nuovoConto("Cassa evento " + UUID.randomUUID(), PERMESSO_CASSA, "100.00", null);
+        long eventoId = Long.parseLong(base.substring(base.lastIndexOf('/') + 1));
+        long voceId = jdbc.sql("SELECT id FROM voci_evento WHERE evento_id = :e")
+                .param("e", eventoId).query(Long.class).single();
+        mvc.perform(get("/cassa/conti/{id}/spesa", cassa).with(tesoriere))
+                .andExpect(content().string(containsString("Carretto bevande")))
+                .andExpect(content().string(containsString("value=\"" + eventoId + "-" + voceId + "\"")));
+        mvc.perform(post("/cassa/conti/{id}/spesa", cassa).with(tesoriere).with(csrf())
+                        .param("clientUuid", UUID.randomUUID().toString())
+                        .param("data", LocalDate.now().toString())
+                        .param("importo", "45.00")
+                        .param("categoriaId", String.valueOf(categorie.idObbligatorio("Acquisto bevande e snack")))
+                        .param("destinazione", eventoId + "-" + voceId)
+                        .param("descrizione", "Vin brulé"))
+                .andExpect(redirectedUrl("/cassa/conti/" + cassa));
+
+        // Pagina dell'evento: voce, movimento con il conto, barra della spesa
+        mvc.perform(get(base).with(tesoriere))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Vin brulé")))
+                .andExpect(content().string(containsString("Carretto bevande")))
+                .andExpect(content().string(containsString("−45,00 €")))
+                .andExpect(content().string(containsString("metro-sforato")));
+        // Nel conto il movimento mostra evento e voce
+        mvc.perform(get("/cassa/conti/{id}", cassa).with(tesoriere))
+                .andExpect(content().string(containsString(nome + " · Carretto bevande")));
+        mvc.perform(get("/eventi").with(tesoriere))
+                .andExpect(content().string(containsString(nome)));
+    }
+
+    @Test
+    void gliEventiSiVedonoConLaLetturaESiGestisconoSoloConIlPermesso() throws Exception {
+        var lettore = user(utente("CASSA_LETTURA"));
+        mvc.perform(get("/eventi").with(lettore)).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/eventi/nuovo"))));
+        mvc.perform(get("/eventi/nuovo").with(lettore)).andExpect(status().isForbidden());
+        mvc.perform(post("/eventi").with(lettore).with(csrf()).param("nome", "Intruso")).andExpect(status().isForbidden());
+
+        var serale = user(utente("CONTO_PUNTO_INCONTRO"));
+        mvc.perform(get("/eventi").with(serale)).andExpect(status().isForbidden());
+        mvc.perform(get("/").with(serale)).andExpect(content().string(not(containsString("/eventi"))));
     }
 
     @Test

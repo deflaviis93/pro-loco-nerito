@@ -45,6 +45,10 @@ class CassaDiProva {
     }
 
     long nuovoConto(String nome, String permesso, String saldoIniziale, String fondoCassa) {
+        return nuovoConto(nome, permesso, saldoIniziale, fondoCassa, INIZIO);
+    }
+
+    long nuovoConto(String nome, String permesso, String saldoIniziale, String fondoCassa, LocalDate dataSaldo) {
         jdbc.sql("INSERT INTO permessi (codice, descrizione) VALUES (:p, 'Permesso di prova') ON CONFLICT DO NOTHING")
                 .param("p", permesso)
                 .update();
@@ -56,10 +60,24 @@ class CassaDiProva {
                 .param("nome", nome)
                 .param("permesso", permesso)
                 .param("saldo", new BigDecimal(saldoIniziale))
-                .param("data", INIZIO)
+                .param("data", dataSaldo)
                 .param("fondo", fondoCassa == null ? null : new BigDecimal(fondoCassa))
                 .query(Long.class)
                 .single();
+    }
+
+    /** Un evento con nome unico; restituisce l'id. */
+    long nuovoEvento(String nome, boolean vincolato) {
+        var form = new EventoForm();
+        form.setNome(nome + " " + UUID.randomUUID().toString().substring(0, 8));
+        form.setVincolato(vincolato);
+        return jdbc.sql("INSERT INTO eventi (nome, vincolato) VALUES (:n, :v) RETURNING id")
+                .param("n", form.getNome()).param("v", vincolato).query(Long.class).single();
+    }
+
+    long nuovaVoce(long eventoId, String nome) {
+        return jdbc.sql("INSERT INTO voci_evento (evento_id, nome) VALUES (:e, :n) RETURNING id")
+                .param("e", eventoId).param("n", nome).query(Long.class).single();
     }
 
     Conto conto(long id) {

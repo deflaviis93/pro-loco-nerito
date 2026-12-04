@@ -59,6 +59,17 @@
                 </select>
             </div>
 
+            <!-- A cosa sono destinati i soldi: fondo generale, un evento o una sua voce -->
+            <div class="mb-3" th:if="${eventi != null and !eventi.vuote()}">
+                <label for="destinazione" class="form-label">Evento</label>
+                <select class="form-select" th:field="*{destinazione}">
+                    <option value="">Nessuno (fondo generale)</option>
+                    <optgroup th:each="g : ${eventi.gruppi}" th:label="${g.evento}">
+                        <option th:each="s : ${g.scelte}" th:value="${s.valore}" th:text="${s.etichetta}">Carretto bevande</option>
+                    </optgroup>
+                </select>
+            </div>
+
             <div class="mb-4">
                 <label for="descrizione" class="form-label">Descrizione</label>
                 <input type="text" class="form-control" maxlength="200" th:field="*{descrizione}"

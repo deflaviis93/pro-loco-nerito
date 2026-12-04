@@ -49,16 +49,28 @@ public record EstrattoMese(
      */
     public static EstrattoMese costruisci(YearMonth mese, BigDecimal saldoInizio, List<RigaMovimento> movimenti,
                                           YearMonth primo, YearMonth ultimo) {
-        Map<LocalDate, List<RigaMovimento>> perGiorno = new LinkedHashMap<>();
-        for (RigaMovimento m : movimenti) {
-            perGiorno.computeIfAbsent(m.data(), d -> new ArrayList<>()).add(m);
-        }
+        List<Giorno> giorni = perGiorno(saldoInizio, movimenti);
+        BigDecimal entrate = giorni.stream().map(Giorno::entrate).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal uscite = giorni.stream().map(Giorno::uscite).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal saldoFine = giorni.isEmpty() ? saldoInizio : giorni.getFirst().saldoFine();
+        return new EstrattoMese(mese, saldoInizio, saldoFine, entrate, uscite, giorni,
+                mese.isAfter(primo) ? mese.minusMonths(1) : null,
+                mese.isBefore(ultimo) ? mese.plusMonths(1) : null);
+    }
 
+    /**
+     * Raggruppa per giorno, dal più recente, con il saldo progressivo a fine giornata.
+     *
+     * @param movimenti in ordine di data e registrazione
+     */
+    public static List<Giorno> perGiorno(BigDecimal saldoInizio, List<RigaMovimento> movimenti) {
+        Map<LocalDate, List<RigaMovimento>> perData = new LinkedHashMap<>();
+        for (RigaMovimento m : movimenti) {
+            perData.computeIfAbsent(m.data(), d -> new ArrayList<>()).add(m);
+        }
         List<Giorno> giorni = new ArrayList<>();
         BigDecimal saldo = saldoInizio;
-        BigDecimal entrateMese = BigDecimal.ZERO;
-        BigDecimal usciteMese = BigDecimal.ZERO;
-        for (var giorno : perGiorno.entrySet()) {
+        for (var giorno : perData.entrySet()) {
             BigDecimal entrate = BigDecimal.ZERO;
             BigDecimal uscite = BigDecimal.ZERO;
             BigDecimal giroconti = BigDecimal.ZERO;
@@ -72,14 +84,9 @@ public record EstrattoMese(
                 }
                 saldo = saldo.add(m.importo());
             }
-            entrateMese = entrateMese.add(entrate);
-            usciteMese = usciteMese.add(uscite);
             giorni.add(new Giorno(giorno.getKey(), giorno.getValue().reversed(), entrate, uscite, giroconti, saldo));
         }
-
-        return new EstrattoMese(mese, saldoInizio, saldo, entrateMese, usciteMese, giorni.reversed(),
-                mese.isAfter(primo) ? mese.minusMonths(1) : null,
-                mese.isBefore(ultimo) ? mese.plusMonths(1) : null);
+        return giorni.reversed();
     }
 
     public boolean vuoto() {

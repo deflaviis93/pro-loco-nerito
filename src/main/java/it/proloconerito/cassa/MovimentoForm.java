@@ -35,6 +35,36 @@ public class MovimentoForm {
     @Size(max = 200, message = "Al massimo 200 caratteri")
     private String descrizione;
 
+    /**
+     * Entrate e spese: a cosa sono destinati i soldi. Vuoto = fondo generale,
+     * "3" = evento 3, "3-7" = voce 7 dell'evento 3.
+     */
+    private String destinazione;
+
+    public Long eventoId() {
+        return parte(0);
+    }
+
+    public Long voceId() {
+        return parte(1);
+    }
+
+    /** La destinazione è vuota o ben scritta. */
+    public boolean destinazioneLeggibile() {
+        if (destinazione == null || destinazione.isBlank()) {
+            return true;
+        }
+        return destinazione.matches("\\d{1,18}(-\\d{1,18})?");
+    }
+
+    private Long parte(int indice) {
+        if (destinazione == null || destinazione.isBlank() || !destinazioneLeggibile()) {
+            return null;
+        }
+        String[] parti = destinazione.split("-");
+        return indice < parti.length ? Long.valueOf(parti[indice]) : null;
+    }
+
     public UUID getClientUuid() { return clientUuid; }
     public void setClientUuid(UUID clientUuid) { this.clientUuid = clientUuid; }
     public LocalDate getData() { return data; }
@@ -45,6 +75,8 @@ public class MovimentoForm {
     public void setCategoriaId(Long categoriaId) { this.categoriaId = categoriaId; }
     public Long getContoA() { return contoA; }
     public void setContoA(Long contoA) { this.contoA = contoA; }
+    public String getDestinazione() { return destinazione; }
+    public void setDestinazione(String destinazione) { this.destinazione = destinazione; }
     public String getDescrizione() { return descrizione; }
     public void setDescrizione(String descrizione) {
         this.descrizione = descrizione == null || descrizione.isBlank() ? null : descrizione.strip();

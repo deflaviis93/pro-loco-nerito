@@ -86,8 +86,14 @@ di GitHub (impostata in `git config --local user.email`).
   Non si creano, non si cancellano, non si disattivano. Hanno `saldo_iniziale` +
   `data_saldo_iniziale` (impostabili dall'app finché non ci sono registrazioni) e un
   `permesso` ciascuno. I fondi per un evento (es. Fuoco di Natale) NON sono conti: sono eventi.
-- **eventi** = A COSA sono destinati i soldi. `vincolato = true` per i fondi che si
-  portano avanti negli anni (Fuoco di Natale). Movimento senza evento = fondo generale.
+- **eventi** = A COSA sono destinati i soldi (V4). `vincolato = true` per i fondi che si
+  portano avanti negli anni (Natale): il residuo resta all'evento, la pagina si guarda anno per
+  anno con il riportato. Movimento senza evento = fondo generale. **voci_evento** = parti
+  dell'evento (carretto bevande, fuoco...), ognuna con entrate e spese; la categoria resta quella
+  generale. Giroconti e conteggi senza evento. Evento e voce si correggono sul movimento (non su
+  storni e stornati); eventi e voci non si cancellano, si archiviano. Contributi registrati
+  quando arrivano i soldi (rendiconto per cassa). Nella pagina Conti: "di cui vincolati / liberi".
+  Da fare: preventivo per voce.
 - **categorie** = tipo di entrata/uscita (in futuro: voce del Modello D del rendiconto per cassa).
 - **movimenti**: entrata (`conto_da` NULL), uscita (`conto_a` NULL),
   giroconto (entrambi valorizzati, categoria NULL). `importo > 0`, `client_uuid`
@@ -135,11 +141,12 @@ Usare permessi (`CASSA_LETTURA`, `CONTO_CASSA`, `SOCI_LETTURA`, `DOCUMENTI_CARIC
 `VERBALI_SCRITTURA`, ...) assegnati ai ruoli, non controlli sui ruoli nel codice.
 Cassa: **un permesso per conto** (`CONTO_CASSA`, `CONTO_BANCA`, `CONTO_PUNTO_INCONTRO`, colonna
 `conti.permesso`, controllato da `AccessoConti`): chi lo ha registra entrate, spese, conteggi e
-giroconti **in uscita** da quel conto e ne cambia le impostazioni. `CASSA_LETTURA` consulta tutti i conti.
+giroconti **in uscita** da quel conto e ne cambia le impostazioni. `CASSA_LETTURA` consulta tutti i conti
+e gli eventi; `EVENTI_GESTIONE` crea e modifica eventi e voci.
 - SOCIO: documenti, rendiconti approvati, avvisi, eventi, propria tessera. Niente dati personali altrui, niente movimenti di dettaglio.
 - CASSA_SERALE: `CONTO_PUNTO_INCONTRO` (dal menu "Conti" arriva dritto al punto incontro).
 - Consigliere: lettura completa di cassa e soci.
-- TESORIERE: `CASSA_LETTURA` + i tre `CONTO_*`. PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
+- TESORIERE: `CASSA_LETTURA` + i tre `CONTO_*` + `EVENTI_GESTIONE`. PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
 
 ## UI
 
@@ -154,7 +161,7 @@ giroconti **in uscita** da quel conto e ne cambia le impostazioni. `CASSA_LETTUR
 
 ## Roadmap
 
-1. ADESSO: scaffold, Flyway V1-V3, login form, registrazione movimenti, saldi,
+1. ADESSO: scaffold, Flyway V1-V4, login form, registrazione movimenti, saldi,
    conteggio di chiusura, deploy su staging. Obiettivo: registrare l'incasso di una serata dal telefono.
 2. Storni, giustificativi con foto, remember me, inviti via email.
 3. Produzione, backup su R2, nameserver su Cloudflare. Avvio ufficiale: 1° gennaio 2027.

@@ -119,3 +119,20 @@
 
 .card-conto { transition: border-color .15s; }
 .card-conto:hover { border-color: var(--bs-primary); }
+
+/* Metro: speso rispetto al disponibile. La parte vuota è un tono più chiaro dello stesso colore */
+.metro {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--bs-primary-bg-subtle);
+    overflow: hidden;
+}
+.metro-pieno {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--bs-primary);
+}
+.metro-sforato { background: var(--bs-danger-bg-subtle); }
+.metro-sforato .metro-pieno { background: var(--bs-danger); }
+
+.tabella-voci td { font-variant-numeric: tabular-nums; }

@@ -62,6 +62,8 @@ class ManifestTest {
         mvc.perform(get("/img/icon-192.png")).andExpect(status().isOk());
         mvc.perform(get("/img/icon-maskable-512.png")).andExpect(status().isOk());
         mvc.perform(get("/img/icon-180.png")).andExpect(status().isOk());
+        mvc.perform(get("/fonts/plus-jakarta-sans-latin.woff2")).andExpect(status().isOk());
+        mvc.perform(get("/css/tema.css")).andExpect(status().isOk());
     }
 
     @Test

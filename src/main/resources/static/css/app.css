@@ -137,13 +137,15 @@
 
 .tabella-voci td { font-variant-numeric: tabular-nums; }
 
-/* Logo in alto a sinistra: l'immagine ha lo sfondo bianco, che in modalità scura
-   diventa una targhetta arrotondata */
+/* Logo in alto a sinistra. L'immagine ha lo sfondo bianco: in chiaro sparisce
+   sulla carta (multiply), in scuro diventa una targhetta arrotondata */
 .logo {
     display: block;
     width: auto;
     max-width: 100%;
+    mix-blend-mode: multiply;
 }
+[data-bs-theme="dark"] .logo { mix-blend-mode: normal; }
 [data-bs-theme="dark"] .logo {
     background: #fff;
     border-radius: .375rem;

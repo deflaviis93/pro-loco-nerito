@@ -16,7 +16,7 @@ public class SicurezzaConfig {
         http
             .authorizeHttpRequests(richieste -> richieste
                 .requestMatchers("/login", "/error", "/favicon.ico", "/manifest.webmanifest",
-                                 "/webjars/**", "/css/**", "/js/**", "/img/**",
+                                 "/webjars/**", "/css/**", "/js/**", "/img/**", "/fonts/**",
                                  "/actuator/health", "/actuator/health/**").permitAll()
                 // Si controllano i permessi, mai i ruoli (vedi CLAUDE.md). Nella cassa
                 // ogni conto ha il suo permesso: lo controlla AccessoConti

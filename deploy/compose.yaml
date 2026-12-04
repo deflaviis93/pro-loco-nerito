@@ -1,0 +1,51 @@
+# Compose della VM, uguale per staging e produzione.
+# installa-vm.sh lo copia in /opt/proloco-<ambiente>/; lo usa proloco-deploy con:
+#   --env-file .env (segreti e impostazioni) --env-file immagine.env (tag in esercizio)
+# Ogni ambiente è un progetto compose separato (proloco-staging, proloco-prod)
+# con il suo database: niente in comune tra i due.
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+      TZ: Europe/Rome
+    volumes:
+      - db-dati:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    # Nessuna porta pubblicata: l'app lo raggiunge sulla rete interna di Docker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+
+  app:
+    image: ghcr.io/deflaviis93/pro-loco-nerito:${IMMAGINE_TAG:?manca IMMAGINE_TAG}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${AMBIENTE:?}
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      PROLOCO_ADMIN_USERNAME: ${PROLOCO_ADMIN_USERNAME:-}
+      PROLOCO_ADMIN_EMAIL: ${PROLOCO_ADMIN_EMAIL:-}
+      PROLOCO_ADMIN_NOME: ${PROLOCO_ADMIN_NOME:-}
+      PROLOCO_ADMIN_COGNOME: ${PROLOCO_ADMIN_COGNOME:-}
+      PROLOCO_ADMIN_PASSWORD: ${PROLOCO_ADMIN_PASSWORD:-}
+    ports:
+      # Solo in locale: dall'esterno si arriva soltanto tramite Cloudflare Tunnel
+      - "127.0.0.1:${PORTA_APP:?}:8080"
+    mem_limit: 768m
+
+volumes:
+  db-dati:

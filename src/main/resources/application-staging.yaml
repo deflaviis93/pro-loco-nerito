@@ -1,0 +1,4 @@
+# Staging: stessa configurazione della produzione, con l'avviso ben visibile
+# che si tratta di un ambiente di prova (dati inventati).
+proloco:
+  avviso-ambiente: "Ambiente di prova: i dati non sono reali"

@@ -20,6 +20,10 @@ RUN java -Djarmode=tools -jar /app.jar extract --layers --destination .
 
 # --- 2. Esecuzione ----------------------------------------------------
 FROM eclipse-temurin:25-jre
+# Collega l'immagine al repository su GHCR; usata anche da proloco-deploy per ripulire
+# solo le immagini della Pro Loco sulla VM condivisa
+LABEL org.opencontainers.image.source="https://github.com/deflaviis93/pro-loco-nerito" \
+      org.opencontainers.image.title="Pro Loco Nerito"
 # curl serve solo all'healthcheck
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl \
@@ -37,7 +41,7 @@ ENV TZ=Europe/Rome \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --start-interval=3s --retries=3 \
     CMD curl -fs http://localhost:8080/actuator/health || exit 1
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

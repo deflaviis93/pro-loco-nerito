@@ -18,17 +18,17 @@ class EstrattoMeseTest {
 
     private static RigaMovimento entrata(long id, int giorno, String importo) {
         return new RigaMovimento(id, DICEMBRE.atDay(giorno), new BigDecimal(importo), false, true,
-                "Incasso bar", null, null, false);
+                "Incasso bar", null, null, null, false);
     }
 
     private static RigaMovimento uscita(long id, int giorno, String importo) {
         return new RigaMovimento(id, DICEMBRE.atDay(giorno), new BigDecimal(importo).negate(), false, false,
-                "Altre uscite", "Bicchieri", null, false);
+                "Altre uscite", "Bicchieri", null, null, false);
     }
 
     private static RigaMovimento giroconto(long id, int giorno, String importo) {
         return new RigaMovimento(id, DICEMBRE.atDay(giorno), new BigDecimal(importo), true, false,
-                null, null, "Cassa", false);
+                null, null, "Cassa", null, false);
     }
 
     @Test
@@ -56,7 +56,7 @@ class EstrattoMeseTest {
     @Test
     void loStornoDiUnUscitaRiduceLeUscite() {
         var storno = new RigaMovimento(3, DICEMBRE.atDay(2), new BigDecimal("10.00"), false, false,
-                "Altre uscite", "Bicchieri", null, true);
+                "Altre uscite", "Bicchieri", null, null, true);
         var e = EstrattoMese.costruisci(DICEMBRE, BigDecimal.ZERO,
                 List.of(uscita(1, 1, "10.00"), uscita(2, 1, "5.00"), storno), DICEMBRE, DICEMBRE);
 

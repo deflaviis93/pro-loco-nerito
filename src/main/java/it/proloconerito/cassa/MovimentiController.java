@@ -97,6 +97,7 @@ public class MovimentiController {
         model.addAttribute("problemi", problemi);
         model.addAttribute("categorie", categorie.selezionabili(tipo));
         model.addAttribute("destinazioni", tipo == TipoMovimento.GIROCONTO ? servizio.destinazioni(conto) : List.of());
+        model.addAttribute("eventi", tipo == TipoMovimento.GIROCONTO ? null : servizio.destinazioni());
         return "cassa/movimento";
     }
 

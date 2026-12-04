@@ -104,11 +104,12 @@ public class ConteggioService {
         long id = conteggi.inserisci(contoId, dati, c, utenteId);
         if (c.incasso().signum() > 0) {
             movimenti.inserisci(null, dati.getData(), c.incasso(), null, contoId,
-                    categorie.idObbligatorio(CategorieRepository.INCASSO_BAR), "Conteggio di chiusura", id, utenteId);
+                    categorie.idObbligatorio(CategorieRepository.INCASSO_BAR), null, null, "Conteggio di chiusura", id,
+                    utenteId);
         }
         if (c.ammanco()) {
             movimenti.inserisci(null, dati.getData(), c.differenza(), contoId, null,
-                    categorie.idObbligatorio(CategorieRepository.DIFFERENZE_DI_CASSA),
+                    categorie.idObbligatorio(CategorieRepository.DIFFERENZE_DI_CASSA), null, null,
                     "Ammanco al conteggio di chiusura", id, utenteId);
         }
         return c;

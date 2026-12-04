@@ -13,12 +13,13 @@ public class MovimentiRepository {
 
     /**
      * Un movimento visto da un conto: importo positivo se entra nel conto, negativo se esce.
-     * {@code diEntrata}: entrata (o storno di un'entrata); {@code stornato}: è uno storno o è
+     * {@code diEntrata}: entrata (o storno di un'entrata); {@code contesto}: dove si colloca
+     * (nei conti evento e voce, negli eventi voce e conto); {@code stornato}: è uno storno o è
      * stato stornato (si mostra barrato).
      */
     public record RigaMovimento(long id, LocalDate data, BigDecimal importo, boolean giroconto,
                                 boolean diEntrata, String categoria, String descrizione, String altroConto,
-                                boolean stornato) {
+                                String contesto, boolean stornato) {
 
         /** Riga principale: per i giroconti l'altro conto, altrimenti la descrizione o la categoria. */
         public String titolo() {
@@ -28,12 +29,14 @@ public class MovimentiRepository {
             return descrizione != null ? descrizione : categoria;
         }
 
-        /** Riga secondaria: quello che non è già nel titolo. */
+        /** Riga secondaria: quello che non è già nel titolo, più il contesto. */
         public String sottotitolo() {
-            if (giroconto) {
-                return descrizione;
+            String primo = giroconto ? descrizione : (descrizione != null ? categoria : null);
+            String secondo = contesto == null || contesto.isBlank() ? null : contesto;
+            if (primo == null) {
+                return secondo;
             }
-            return descrizione != null ? categoria : null;
+            return secondo == null ? primo : primo + " · " + secondo;
         }
 
         public boolean entrata() {
@@ -56,11 +59,13 @@ public class MovimentiRepository {
      * usato (doppio invio dello stesso form) non registra nulla: restituisce false.
      */
     public boolean inserisci(UUID clientUuid, LocalDate data, BigDecimal importo, Long contoDa, Long contoA,
-                             Long categoriaId, String descrizione, Long chiusuraId, long utenteId) {
+                             Long categoriaId, Long eventoId, Long voceId, String descrizione, Long chiusuraId,
+                             long utenteId) {
         return jdbc.sql("""
-                INSERT INTO movimenti (client_uuid, data, importo, conto_da, conto_a, categoria_id, descrizione,
-                                       chiusura_id, registrato_da)
-                VALUES (:uuid, :data, :importo, :contoDa, :contoA, :categoria, :descrizione, :chiusura, :utente)
+                INSERT INTO movimenti (client_uuid, data, importo, conto_da, conto_a, categoria_id, evento_id,
+                                       voce_id, descrizione, chiusura_id, registrato_da)
+                VALUES (:uuid, :data, :importo, :contoDa, :contoA, :categoria, :evento, :voce, :descrizione,
+                        :chiusura, :utente)
                 ON CONFLICT (client_uuid) DO NOTHING
                 """)
                 .param("uuid", clientUuid != null ? clientUuid : UUID.randomUUID())
@@ -69,6 +74,8 @@ public class MovimentiRepository {
                 .param("contoDa", contoDa)
                 .param("contoA", contoA)
                 .param("categoria", categoriaId)
+                .param("evento", eventoId)
+                .param("voce", voceId)
                 .param("descrizione", descrizione)
                 .param("chiusura", chiusuraId)
                 .param("utente", utenteId)
@@ -84,10 +91,13 @@ public class MovimentiRepository {
                        m.conto_da IS NULL AS di_entrata,
                        cat.nome AS categoria, m.descrizione,
                        altro.nome AS altro_conto,
+                       concat_ws(' · ', ev.nome, vo.nome) AS contesto,
                        m.storno_di IS NOT NULL OR EXISTS (SELECT 1 FROM movimenti s WHERE s.storno_di = m.id) AS stornato
                 FROM movimenti m
                 LEFT JOIN categorie cat ON cat.id = m.categoria_id
                 LEFT JOIN conti altro ON altro.id = CASE WHEN m.conto_a = :conto THEN m.conto_da ELSE m.conto_a END
+                LEFT JOIN eventi ev ON ev.id = m.evento_id
+                LEFT JOIN voci_evento vo ON vo.id = m.voce_id
                 WHERE (m.conto_da = :conto OR m.conto_a = :conto)
                   AND m.data BETWEEN :da AND :a
                 ORDER BY m.data, m.id

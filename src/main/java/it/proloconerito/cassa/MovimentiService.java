@@ -3,6 +3,7 @@ package it.proloconerito.cassa;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -21,13 +22,20 @@ public class MovimentiService {
     private final CategorieRepository categorie;
     private final ContiRepository conti;
     private final CalendarioCassa calendario;
+    private final EventiRepository eventi;
 
     public MovimentiService(MovimentiRepository movimenti, CategorieRepository categorie,
-                            ContiRepository conti, CalendarioCassa calendario) {
+                            ContiRepository conti, CalendarioCassa calendario, EventiRepository eventi) {
         this.movimenti = movimenti;
         this.categorie = categorie;
         this.conti = conti;
         this.calendario = calendario;
+        this.eventi = eventi;
+    }
+
+    /** Eventi attivi e loro voci, per entrate e spese. */
+    public Destinazioni destinazioni() {
+        return Destinazioni.di(eventi.attivi(), eventi.vociAttive());
     }
 
     /** Form vuoto: nuovo identificativo e data proposta; dal punto incontro il giroconto va in cassa. */
@@ -63,6 +71,7 @@ public class MovimentiService {
                         + DATA.format(conto.dataSaldoIniziale()) + ").");
             }
         }
+        problemaDestinazione(tipo, form).ifPresent(problemi::add);
         if (tipo == TipoMovimento.GIROCONTO) {
             boolean valida = form.getContoA() != null
                     && destinazioni(conto).stream().anyMatch(c -> c.id() == form.getContoA());
@@ -79,6 +88,27 @@ public class MovimentiService {
         return problemi;
     }
 
+    /** Evento attivo e voce attiva di quell'evento; nei giroconti nessun evento. */
+    private Optional<String> problemaDestinazione(TipoMovimento tipo, MovimentoForm form) {
+        if (!form.destinazioneLeggibile()) {
+            return Optional.of("Scegli a cosa sono destinati i soldi.");
+        }
+        Long eventoId = form.eventoId();
+        if (eventoId == null) {
+            return Optional.empty();
+        }
+        if (tipo == TipoMovimento.GIROCONTO) {
+            return Optional.of("Un giroconto non cambia a cosa sono destinati i soldi: niente evento.");
+        }
+        boolean eventoValido = eventi.trova(eventoId).filter(Evento::attivo).isPresent();
+        Long voceId = form.voceId();
+        boolean voceValida = voceId == null || eventi.voce(voceId)
+                .filter(v -> v.attiva() && v.eventoId() == eventoId).isPresent();
+        return eventoValido && voceValida
+                ? Optional.empty()
+                : Optional.of("L'evento o la voce scelti non sono più disponibili.");
+    }
+
     @Transactional
     public void registra(Conto conto, TipoMovimento tipo, MovimentoForm form, long utenteId) {
         List<String> problemi = controlla(conto, tipo, form);
@@ -92,7 +122,9 @@ public class MovimentiService {
             case GIROCONTO -> form.getContoA();
         };
         Long categoria = tipo == TipoMovimento.GIROCONTO ? null : form.getCategoriaId();
+        Long evento = tipo == TipoMovimento.GIROCONTO ? null : form.eventoId();
+        Long voce = tipo == TipoMovimento.GIROCONTO ? null : form.voceId();
         movimenti.inserisci(form.getClientUuid(), form.getData(), form.getImporto(), contoDa, contoA,
-                categoria, form.getDescrizione(), null, utenteId);
+                categoria, evento, voce, form.getDescrizione(), null, utenteId);
     }
 }

@@ -2,21 +2,28 @@ package it.proloconerito.cassa;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Prepara conti inventati per i test. Movimenti e chiusure non si cancellano
- * (lo impedisce il database), quindi ogni test usa conti nuovi con nomi unici.
+ * Prepara conti inventati per i test. Movimenti e conteggi non si cancellano
+ * (lo impedisce il database), quindi ogni test usa conti nuovi con nomi unici,
+ * inseriti direttamente nel database (l'app non crea conti).
+ *
+ * I conti di prova hanno permessi di prova: così i tre conti fissi restano gli
+ * unici con i permessi CONTO_* e non vengono toccati dai test.
  */
 @Component
 class CassaDiProva {
 
     /** Data del saldo iniziale dei conti di prova: le serate dei test vengono dopo. */
     static final LocalDate INIZIO = LocalDate.now().minusDays(30);
+
+    /** Permessi dei conti di prova. */
+    static final String PERMESSO_BAR = "PROVA_BAR";
+    static final String PERMESSO_CASSA = "PROVA_CASSA";
 
     private final ContiRepository conti;
     private final JdbcClient jdbc;
@@ -26,51 +33,64 @@ class CassaDiProva {
         this.jdbc = jdbc;
     }
 
-    record Coppia(long puntoIncontro, long tesoriere) {
+    record Coppia(long puntoIncontro, long cassa) {
     }
 
-    /** Un conto con chiusura serale (fondo 40, saldo iniziale dato) e il conto dove si versa. */
+    /** Un bar con conteggio di chiusura (fondo 40, saldo iniziale dato) e una cassa dove versare. */
     Coppia nuovaCoppia(String saldoIniziale) {
         String suffisso = UUID.randomUUID().toString().substring(0, 8);
-        var tesoriere = new ContoForm();
-        tesoriere.setNome("Cassa di prova " + suffisso);
-        tesoriere.setDataSaldoIniziale(INIZIO);
-        long idTesoriere = conti.inserisci(tesoriere);
+        long cassa = nuovoConto("Cassa di prova " + suffisso, PERMESSO_CASSA, "0", null);
+        long bar = nuovoConto("Bar di prova " + suffisso, PERMESSO_BAR, saldoIniziale, "40.00");
+        return new Coppia(bar, cassa);
+    }
 
-        var bar = new ContoForm();
-        bar.setNome("Bar di prova " + suffisso);
-        bar.setSaldoIniziale(new BigDecimal(saldoIniziale));
-        bar.setDataSaldoIniziale(INIZIO);
-        bar.setFondoCassa(new BigDecimal("40.00"));
-        bar.setContoVersamentoId(idTesoriere);
-        return new Coppia(conti.inserisci(bar), idTesoriere);
+    long nuovoConto(String nome, String permesso, String saldoIniziale, String fondoCassa) {
+        jdbc.sql("INSERT INTO permessi (codice, descrizione) VALUES (:p, 'Permesso di prova') ON CONFLICT DO NOTHING")
+                .param("p", permesso)
+                .update();
+        return jdbc.sql("""
+                INSERT INTO conti (nome, tipo, permesso, saldo_iniziale, data_saldo_iniziale, fondo_cassa)
+                VALUES (:nome, 'CONTANTI', :permesso, :saldo, :data, :fondo)
+                RETURNING id
+                """)
+                .param("nome", nome)
+                .param("permesso", permesso)
+                .param("saldo", new BigDecimal(saldoIniziale))
+                .param("data", INIZIO)
+                .param("fondo", fondoCassa == null ? null : new BigDecimal(fondoCassa))
+                .query(Long.class)
+                .single();
+    }
+
+    Conto conto(long id) {
+        return conti.trova(id).orElseThrow();
     }
 
     BigDecimal saldo(long contoId) {
-        return conti.trova(contoId).orElseThrow().saldo();
+        return conto(contoId).saldo();
     }
 
     long idAmministratore() {
         return jdbc.sql("SELECT id FROM utenti WHERE username = 'Admin-Test'").query(Long.class).single();
     }
 
-    static DatiChiusura dati(LocalDate data, String banconote, String monete, String versato,
-                             List<DatiChiusura.Spesa> spese) {
-        var dati = new DatiChiusura();
+    static DatiConteggio conteggio(LocalDate data, String banconote, String monete) {
+        var dati = new DatiConteggio();
         dati.setClientUuid(UUID.randomUUID());
         dati.setData(data);
         dati.setBanconote(new BigDecimal(banconote));
         dati.setMonete(new BigDecimal(monete));
-        dati.setVersato(versato == null ? null : new BigDecimal(versato));
-        dati.setSpese(new java.util.ArrayList<>(spese));
         return dati;
     }
 
-    static DatiChiusura.Spesa spesa(String descrizione, String importo, long categoriaId) {
-        var spesa = new DatiChiusura.Spesa();
-        spesa.setDescrizione(descrizione);
-        spesa.setImporto(new BigDecimal(importo));
-        spesa.setCategoriaId(categoriaId);
-        return spesa;
+    static MovimentoForm movimento(LocalDate data, String importo, Long categoriaId, Long contoA, String descrizione) {
+        var form = new MovimentoForm();
+        form.setClientUuid(UUID.randomUUID());
+        form.setData(data);
+        form.setImporto(new BigDecimal(importo));
+        form.setCategoriaId(categoriaId);
+        form.setContoA(contoA);
+        form.setDescrizione(descrizione);
+        return form;
     }
 }

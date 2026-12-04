@@ -61,8 +61,8 @@ class AutenticazioneTest {
                 .andExpect(authenticated().withAuthentication(auth -> assertThat(auth.getAuthorities())
                         .extracting(GrantedAuthority::getAuthority)
                         // ADMIN + TESORIERE
-                        .contains("UTENTI_GESTIONE", "CASSA_LETTURA", "CASSA_SCRITTURA", "CASSA_SERALE")
-                        .doesNotContain("SOCI_SCRITTURA", "VERBALI_SCRITTURA")));
+                        .contains("UTENTI_GESTIONE", "CASSA_LETTURA", "CONTO_CASSA", "CONTO_BANCA", "CONTO_PUNTO_INCONTRO")
+                        .doesNotContain("SOCI_SCRITTURA", "VERBALI_SCRITTURA", "CASSA_SCRITTURA", "CASSA_SERALE")));
     }
 
     @Test

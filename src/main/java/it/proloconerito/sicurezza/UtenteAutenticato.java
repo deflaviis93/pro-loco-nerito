@@ -8,7 +8,7 @@ import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-/** Utente in sessione. Le authority sono i PERMESSI dei suoi ruoli (es. CASSA_SCRITTURA). */
+/** Utente in sessione. Le authority sono i PERMESSI dei suoi ruoli (es. CASSA_LETTURA). */
 public final class UtenteAutenticato implements UserDetails, CredentialsContainer {
 
     @Serial

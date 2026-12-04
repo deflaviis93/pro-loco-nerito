@@ -1,10 +1,13 @@
 package it.proloconerito.cassa;
 
-import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataAccessException;
-import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -14,107 +17,124 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import it.proloconerito.sicurezza.UtenteAutenticato;
 import it.proloconerito.web.ErroriDatabase;
+import it.proloconerito.web.Formato;
 
-/** Gestione dei conti (permesso CASSA_SCRITTURA, vedi SicurezzaConfig). */
+/** Elenco dei conti, pagina di un conto e sue impostazioni. I permessi sono per conto: vedi AccessoConti. */
 @Controller
 @RequestMapping("/cassa/conti")
 public class ContiController {
 
     private final ContiRepository conti;
-    private final Clock orologio;
+    private final MovimentiRepository movimenti;
+    private final ConteggioService conteggi;
+    private final AccessoConti accesso;
+    private final CalendarioCassa calendario;
+    private final Formato formato;
 
-    public ContiController(ContiRepository conti, Clock orologio) {
+    public ContiController(ContiRepository conti, MovimentiRepository movimenti, ConteggioService conteggi,
+                           AccessoConti accesso, CalendarioCassa calendario, Formato formato) {
+        this.formato = formato;
         this.conti = conti;
-        this.orologio = orologio;
+        this.movimenti = movimenti;
+        this.conteggi = conteggi;
+        this.accesso = accesso;
+        this.calendario = calendario;
     }
 
+    /** Con un solo conto visibile (per esempio chi gestisce solo il punto incontro) si va dritti al conto. */
     @GetMapping
-    public String elenco(Model model) {
-        model.addAttribute("conti", conti.tutti());
+    public String elenco(@AuthenticationPrincipal UtenteAutenticato utente, Model model) {
+        List<Conto> tutti = conti.tutti();
+        List<Conto> visibili = tutti.stream()
+                .filter(c -> accesso.puoVedere(c, utente))
+                .toList();
+        if (visibili.size() == 1) {
+            return "redirect:/cassa/conti/" + visibili.getFirst().id();
+        }
+        int attiviInTutto = (int) tutti.stream().filter(Conto::attivo).count();
+        RiepilogoConti r = RiepilogoConti.di(visibili, attiviInTutto);
+        model.addAttribute("r", r);
+        // Testo del fumetto sui segmenti della barra (Thymeleaf non permette espressioni negli attributi data-*)
+        model.addAttribute("etichette", r.attivi().stream().collect(Collectors.toMap(Conto::id,
+                c -> c.nome() + " · " + formato.euro(c.saldo()) + " (" + formato.percentuale(r.quota(c)) + ")")));
         return "cassa/conti";
     }
 
-    @GetMapping("/nuovo")
-    public String nuovo(Model model) {
-        var form = new ContoForm();
-        form.setDataSaldoIniziale(LocalDate.now(orologio));
-        return mostraForm(model, form, null);
-    }
-
     @GetMapping("/{id}")
-    public String modifica(@PathVariable long id, Model model) {
-        Conto conto = trova(id);
-        return mostraForm(model, ContoForm.da(conto), conto);
+    public String scheda(@PathVariable long id, @RequestParam(required = false) String mese,
+                         @AuthenticationPrincipal UtenteAutenticato utente, Model model) {
+        Conto conto = accesso.daVedere(id, utente);
+        model.addAttribute("conto", conto);
+        model.addAttribute("puoGestire", accesso.puoGestire(conto, utente));
+        model.addAttribute("estratto", estratto(conto, mese));
+        if (conto.conConteggio()) {
+            model.addAttribute("ultimoConteggio", conteggi.ultimo(id).orElse(null));
+        }
+        return "cassa/conto";
     }
 
-    @PostMapping
-    public String crea(@Validated @ModelAttribute("form") ContoForm form, BindingResult errori,
-                       Model model, RedirectAttributes redirect) {
-        controllaChiusura(form, null, errori);
-        if (errori.hasErrors()) {
-            return mostraForm(model, form, null);
-        }
-        try {
-            conti.inserisci(form);
-        } catch (DataAccessException e) {
-            model.addAttribute("errore", ErroriDatabase.messaggio(e));
-            return mostraForm(model, form, null);
-        }
-        redirect.addFlashAttribute("messaggio", "Conto \"" + form.getNome() + "\" creato.");
-        return "redirect:/cassa/conti";
+    @GetMapping("/{id}/impostazioni")
+    public String impostazioni(@PathVariable long id, @AuthenticationPrincipal UtenteAutenticato utente,
+                               Model model) {
+        Conto conto = accesso.daGestire(id, utente);
+        return mostraImpostazioni(model, ContoForm.da(conto), conto);
     }
 
-    @PostMapping("/{id}")
-    public String salva(@PathVariable long id, @Validated @ModelAttribute("form") ContoForm form,
-                        BindingResult errori, Model model, RedirectAttributes redirect) {
-        Conto conto = trova(id);
-        controllaChiusura(form, id, errori);
+    @PostMapping("/{id}/impostazioni")
+    public String salvaImpostazioni(@PathVariable long id, @Validated @ModelAttribute("form") ContoForm form,
+                                    BindingResult errori, @AuthenticationPrincipal UtenteAutenticato utente,
+                                    Model model, RedirectAttributes redirect) {
+        Conto conto = accesso.daGestire(id, utente);
+        if (conto.conConteggio() && form.getFondoCassa() == null) {
+            errori.rejectValue("fondoCassa", "obbligatorio", "Indica il fondo cassa (anche 0)");
+        }
         if (errori.hasErrors()) {
-            return mostraForm(model, form, conto);
+            return mostraImpostazioni(model, form, conto);
         }
         try {
             conti.aggiorna(id, form);
         } catch (DataAccessException e) {
             model.addAttribute("errore", ErroriDatabase.messaggio(e));
-            return mostraForm(model, form, conto);
+            return mostraImpostazioni(model, form, conto);
         }
-        redirect.addFlashAttribute("messaggio", "Conto \"" + form.getNome() + "\" salvato.");
-        return "redirect:/cassa/conti";
+        redirect.addFlashAttribute("messaggio", "Impostazioni salvate.");
+        return "redirect:/cassa/conti/" + id;
     }
 
-    /** Fondo cassa e conto di versamento vanno insieme, e solo per i contanti. */
-    private static void controllaChiusura(ContoForm form, Long id, BindingResult errori) {
-        boolean conFondo = form.getFondoCassa() != null;
-        boolean conVersamento = form.getContoVersamentoId() != null;
-        if (conFondo && !conVersamento) {
-            errori.rejectValue("contoVersamentoId", "obbligatorio",
-                    "Indica dove si versano i soldi alla chiusura");
+    /**
+     * Movimenti del mese richiesto ("2026-12"); senza mese, o fuori dall'intervallo
+     * navigabile (dal mese del saldo iniziale a quello corrente), il mese corrente.
+     */
+    private EstrattoMese estratto(Conto conto, String mese) {
+        YearMonth primo = YearMonth.from(conto.dataSaldoIniziale());
+        YearMonth ultimo = YearMonth.from(calendario.oggi());
+        if (primo.isAfter(ultimo)) {
+            primo = ultimo;
         }
-        if (!conFondo && conVersamento) {
-            errori.rejectValue("fondoCassa", "obbligatorio", "Indica il fondo cassa (anche 0)");
+        YearMonth scelto = ultimo;
+        if (mese != null) {
+            try {
+                YearMonth richiesto = YearMonth.parse(mese);
+                if (!richiesto.isBefore(primo) && !richiesto.isAfter(ultimo)) {
+                    scelto = richiesto;
+                }
+            } catch (DateTimeParseException e) {
+                // mese non valido: si resta su quello corrente
+            }
         }
-        if (conFondo && !"CONTANTI".equals(form.getTipo())) {
-            errori.rejectValue("fondoCassa", "soloContanti", "La chiusura serale è solo per i conti in contanti");
-        }
-        if (conVersamento && form.getContoVersamentoId().equals(id)) {
-            errori.rejectValue("contoVersamentoId", "stessoConto", "Scegli un conto diverso da questo");
-        }
+        LocalDate inizio = scelto.atDay(1);
+        return EstrattoMese.costruisci(scelto, movimenti.saldoAl(conto.id(), inizio.minusDays(1)),
+                movimenti.traDate(conto.id(), inizio, scelto.atEndOfMonth()), primo, ultimo);
     }
 
-    private String mostraForm(Model model, ContoForm form, Conto conto) {
+    private String mostraImpostazioni(Model model, ContoForm form, Conto conto) {
         model.addAttribute("form", form);
         model.addAttribute("conto", conto);
-        model.addAttribute("altriConti", conti.tutti().stream()
-                .filter(c -> c.attivo() && (conto == null || c.id() != conto.id()))
-                .toList());
-        return "cassa/conto";
-    }
-
-    private Conto trova(long id) {
-        return conti.trova(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return "cassa/conto-impostazioni";
     }
 }

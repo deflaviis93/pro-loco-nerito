@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Conteggio di chiusura')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="@{/cassa/conti/{id}(id=${conto.id})}" class="small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> <span th:text="${conto.nome}">Punto incontro</span></a>
+        <h1 class="h4 mt-2 mb-1">Conteggio di chiusura</h1>
+        <p class="text-body-secondary mb-3">
+            Secondo le registrazioni nel cassetto ci sono
+            <strong th:text="${@formato.euro(conto.saldo)}">50,00 €</strong>
+            <span th:if="${ultimoConteggio}"> · ultimo conteggio
+                <span th:text="${@formato.data(ultimoConteggio.data)}">03/12/2026</span></span>
+        </p>
+
+        <div class="alert alert-danger" th:if="${!problemi.isEmpty()}" role="alert">
+            <ul class="mb-0 ps-3">
+                <li th:each="p : ${problemi}" th:text="${p}">Problema</li>
+            </ul>
+        </div>
+
+        <form method="post" th:object="${dati}" th:action="@{/cassa/conti/{id}/conteggio/riepilogo(id=${conto.id})}" novalidate
+              th:attr="hx-post=@{/cassa/conti/{id}/conteggio/anteprima(id=${conto.id})}"
+              hx-trigger="input changed delay:300ms from:.importo-conteggio" hx-target="#anteprima" hx-swap="outerHTML">
+            <input type="hidden" th:field="*{clientUuid}">
+
+            <div class="mb-3">
+                <label for="data" class="form-label">Serata del</label>
+                <input type="date" class="form-control" th:field="*{data}" th:errorclass="is-invalid" required>
+                <div class="invalid-feedback" th:errors="*{data}"></div>
+            </div>
+
+            <h2 class="h6 mt-4">Contanti in cassa</h2>
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label for="banconote" class="form-label">Banconote (€)</label>
+                    <input type="number" step="5" min="0" inputmode="numeric"
+                           class="form-control form-control-lg importo-conteggio"
+                           th:field="*{banconote}" th:errorclass="is-invalid" required>
+                    <div class="invalid-feedback" th:errors="*{banconote}"></div>
+                </div>
+                <div class="col-6">
+                    <label for="monete" class="form-label">Monete (€)</label>
+                    <input type="number" step="0.01" min="0" inputmode="decimal"
+                           class="form-control form-control-lg importo-conteggio"
+                           th:field="*{monete}" th:errorclass="is-invalid" required>
+                    <div class="invalid-feedback" th:errors="*{monete}"></div>
+                </div>
+            </div>
+
+            <!-- Esito del conteggio, aggiornato mentre si scrive -->
+            <div id="anteprima" th:fragment="anteprima" th:classappend="${c != null} ? 'card mb-3'">
+                <div class="card-body py-2" th:if="${c != null}">
+                    <div class="d-flex justify-content-between">
+                        <span>Contato</span>
+                        <span class="text-nowrap" th:text="${@formato.euro(c.contato)}">276,60 €</span>
+                    </div>
+                    <div class="d-flex justify-content-between fw-semibold" th:unless="${c.ammanco()}">
+                        <span>Incasso</span>
+                        <span class="text-nowrap importo-entrata" th:text="${@formato.euroConSegno(c.incasso)}">+226,60 €</span>
+                    </div>
+                    <div class="d-flex justify-content-between fw-semibold" th:if="${c.ammanco()}">
+                        <span>Mancano</span>
+                        <span class="text-nowrap importo-uscita" th:text="${@formato.euroConSegno(c.differenza.negate())}">−8,60 €</span>
+                    </div>
+                    <div class="small text-body-secondary" th:if="${c.versamentoProposto.signum() > 0}">
+                        Dopo il conteggio: da spostare in cassa
+                        <span th:text="${@formato.euro(c.versamentoProposto)}">195,00 €</span>
+                        (banconote oltre il fondo di <span th:text="${@formato.euro(c.fondoCassa)}">40,00 €</span>)
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label for="note" class="form-label">Note</label>
+                <textarea class="form-control" rows="2" maxlength="500" th:field="*{note}" th:errorclass="is-invalid"></textarea>
+                <div class="invalid-feedback" th:errors="*{note}"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100">Avanti</button>
+        </form>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

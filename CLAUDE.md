@@ -81,9 +81,11 @@ di GitHub (impostata in `git config --local user.email`).
 
 ## Modello dei dati (bozza in docs/bozze-sql, da portare in migrazioni un pezzo alla volta)
 
-- **conti** = DOVE sono i soldi: punto incontro, cassa contanti del tesoriere,
-  conto corrente, eventuali fondi contanti separati per un evento (da disattivare a
-  evento chiuso). Hanno `saldo_iniziale` + `data_saldo_iniziale`.
+- **conti** = DOVE sono i soldi. Sono **tre, fissi**, creati dalla migrazione V3 (`codice`):
+  `CASSA` (contanti del tesoriere), `BANCA` (conto corrente), `PUNTO_INCONTRO` (cassetto del bar).
+  Non si creano, non si cancellano, non si disattivano. Hanno `saldo_iniziale` +
+  `data_saldo_iniziale` (impostabili dall'app finché non ci sono registrazioni) e un
+  `permesso` ciascuno. I fondi per un evento (es. Fuoco di Natale) NON sono conti: sono eventi.
 - **eventi** = A COSA sono destinati i soldi. `vincolato = true` per i fondi che si
   portano avanti negli anni (Fuoco di Natale). Movimento senza evento = fondo generale.
 - **categorie** = tipo di entrata/uscita (in futuro: voce del Modello D del rendiconto per cassa).
@@ -92,8 +94,9 @@ di GitHub (impostata in `git config --local user.email`).
   generato dal client (idempotenza per la coda offline), `storno_di` per le correzioni.
   **Non si cancellano e non si modificano data/importo/conti: si storna** (V2: trigger + permessi).
   Va controllato nel service Java che la categoria sia coerente col tipo di movimento.
-- **chiusure_cassa**: chiusura serale del punto incontro con `banconote`, `monete`,
-  `contato` (generato) e `saldo_calcolato`. Immutabili tranne la nota.
+- **chiusure_cassa**: conteggio di chiusura del punto incontro (`banconote`, `monete`,
+  `contato` generato, `saldo_registrato`, `incasso`/`differenza`). Uno per serata, in ordine
+  di data; dopo il conteggio il saldo del conto è esattamente il contato. Immutabili tranne la nota.
 - **giustificativi** + **giustificativi_file**: scontrini/fatture/ricevute (più pagine),
   `numero_prog` da scrivere a penna sulla carta. Foto compresse nel browser,
   salvate su storage (interfaccia `DocumentStorage`: disco/bytea ora, R2 poi).
@@ -105,7 +108,7 @@ di GitHub (impostata in `git config --local user.email`).
   JdbcTokenRepositoryImpl), **token_utente** (inviti e reset password: si salva solo l'hash).
 - Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
 - Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
-  movimenti e chiusure). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
+  conti, movimenti e chiusure). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
 
 ## Regole di dominio
 
@@ -113,10 +116,14 @@ di GitHub (impostata in `git config --local user.email`).
   A fine serata resta un fondo cassa in banconote più gli spicci: l'importo del fondo è un
   **parametro configurabile dell'app, mai scritto nel codice**. Le banconote in più vanno
   alla cassa del tesoriere (giroconto); gli spicci si tolgono solo quando sono troppi.
-- Schermata "Chiusura serale": l'utente inserisce banconote, monete ed eventuali spese
-  pagate dal cassetto; l'app calcola l'incasso (contato − saldo di inizio serata + spese),
-  propone l'importo da versare alla cassa del tesoriere, e con una conferma scrive: entrata "Incasso bar",
-  eventuali uscite, riga in `chiusure_cassa`, giroconto verso la cassa del tesoriere.
+- Niente procedura "Chiusura serale" a parte: tutto si fa dalla pagina del conto Punto incontro,
+  che ha solo due azioni. Il **conteggio di chiusura** (banconote + monete) scrive la differenza
+  rispetto al saldo registrato come entrata "Incasso bar" (o uscita "Differenze di cassa" se
+  mancano soldi); poi l'app propone lo **spostamento in cassa** (giroconto) delle banconote oltre
+  il fondo cassa. Nel Punto incontro **non si registrano entrate né spese** a mano: le spese
+  pagate dal cassetto non si registrano, l'incasso è al netto (lo impone anche il database).
+- Il fondo cassa è il campo `conti.fondo_cassa` del Punto incontro (impostazioni del conto):
+  la sua presenza abilita il conteggio.
 - Nessun inventario delle consumazioni: scelta voluta, troppo oneroso.
 - Registrazione utenti NON aperta: li crea l'amministratore e manda un link di invito
   (stesso meccanismo del reset password).
@@ -124,12 +131,15 @@ di GitHub (impostata in `git config --local user.email`).
 
 ## Ruoli (bozza, da far approvare dal direttivo)
 
-Usare permessi (`CASSA_LETTURA`, `CASSA_SCRITTURA`, `SOCI_LETTURA`, `DOCUMENTI_CARICA`,
+Usare permessi (`CASSA_LETTURA`, `CONTO_CASSA`, `SOCI_LETTURA`, `DOCUMENTI_CARICA`,
 `VERBALI_SCRITTURA`, ...) assegnati ai ruoli, non controlli sui ruoli nel codice.
+Cassa: **un permesso per conto** (`CONTO_CASSA`, `CONTO_BANCA`, `CONTO_PUNTO_INCONTRO`, colonna
+`conti.permesso`, controllato da `AccessoConti`): chi lo ha registra entrate, spese, conteggi e
+giroconti **in uscita** da quel conto e ne cambia le impostazioni. `CASSA_LETTURA` consulta tutti i conti.
 - SOCIO: documenti, rendiconti approvati, avvisi, eventi, propria tessera. Niente dati personali altrui, niente movimenti di dettaglio.
-- CASSA_SERALE: chiusura serale e saldo del punto incontro.
+- CASSA_SERALE: `CONTO_PUNTO_INCONTRO` (dal menu "Conti" arriva dritto al punto incontro).
 - Consigliere: lettura completa di cassa e soci.
-- TESORIERE: cassa completa. PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
+- TESORIERE: `CASSA_LETTURA` + i tre `CONTO_*`. PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
 
 ## UI
 
@@ -138,13 +148,16 @@ Usare permessi (`CASSA_LETTURA`, `CASSA_SCRITTURA`, `SOCI_LETTURA`, `DOCUMENTI_C
 - Colori dal logo: nero (testo), blu (azioni, giroconti), verde (entrate), rosso (uscite, avvisi).
   Importi sempre col segno (+85,00 / −120,00). Modalità scura automatica.
 - Componenti ripetuti in frammenti Thymeleaf (`componenti.html`).
+- Movimenti di un conto: navigazione per mese (dal mese del saldo iniziale a quello corrente)
+  con i totali; Cassa e Banca raggruppati per giorno, Punto incontro una riga per serata
+  (incasso, spostato in cassa, resta) che si apre sui movimenti. Niente paginazione numerata.
 
 ## Roadmap
 
-1. ADESSO: scaffold, Flyway V1+V2, login form, registrazione movimenti, saldi,
-   chiusura serale, deploy su staging. Obiettivo: registrare l'incasso di una serata dal telefono.
+1. ADESSO: scaffold, Flyway V1-V3, login form, registrazione movimenti, saldi,
+   conteggio di chiusura, deploy su staging. Obiettivo: registrare l'incasso di una serata dal telefono.
 2. Storni, giustificativi con foto, remember me, inviti via email.
 3. Produzione, backup su R2, nameserver su Cloudflare. Avvio ufficiale: 1° gennaio 2027.
-4. V3+: soci e tesseramenti, chiusura esercizio, voce Modello D sulle categorie.
+4. Poi: soci e tesseramenti, chiusura esercizio, voce Modello D sulle categorie.
 5. Poi: PWA (manifest, Workbox, coda offline con IndexedDB), passkey, notifiche push,
    documenti e verbali con PDF (Thymeleaf + OpenHTMLtoPDF `io.github.openhtmltopdf`).

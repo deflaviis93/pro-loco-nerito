@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="it" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{componenti :: head(${conto} ? 'Modifica conto' : 'Nuovo conto')}"></head>
+<html lang="it" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{componenti :: head(${conto.nome})}"></head>
 <body>
 <div th:replace="~{componenti :: avviso-ambiente}"></div>
 <div class="d-lg-flex min-vh-100">
@@ -8,79 +8,120 @@
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
         <a th:href="@{/cassa/conti}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Conti</a>
-        <h1 class="h4 mt-2 mb-3" th:text="${conto} ? ${conto.nome} : 'Nuovo conto'">Nuovo conto</h1>
+        <div class="d-flex align-items-center justify-content-between mt-2 mb-3">
+            <h1 class="h4 mb-0" th:text="${conto.nome}">Punto incontro</h1>
+            <a th:if="${puoGestire}" th:href="@{/cassa/conti/{id}/impostazioni(id=${conto.id})}"
+               class="btn btn-link text-body-secondary" aria-label="Impostazioni del conto" title="Impostazioni">
+                <i class="bi bi-gear fs-5"></i>
+            </a>
+        </div>
+        <div th:replace="~{componenti :: messaggi}"></div>
+        <div class="alert alert-secondary" th:unless="${conto.attivo}">
+            Conto dismesso: si può solo consultare.
+        </div>
 
-        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
-
-        <form method="post" th:object="${form}" novalidate
-              th:action="${conto} ? @{/cassa/conti/{id}(id=${conto.id})} : @{/cassa/conti}">
-
-            <div class="mb-3">
-                <label for="nome" class="form-label">Nome</label>
-                <input type="text" class="form-control" th:field="*{nome}" th:errorclass="is-invalid"
-                       placeholder="Es. Punto incontro" maxlength="60" required>
-                <div class="invalid-feedback" th:errors="*{nome}"></div>
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span th:text="${conto.contanti()} ? 'Contanti secondo le registrazioni' : 'Saldo secondo le registrazioni'">Saldo</span>
+                    <span class="fs-4 fw-semibold text-nowrap" th:text="${@formato.euro(conto.saldo)}">81,60 €</span>
+                </div>
+                <div class="small text-body-secondary" th:if="${conto.conConteggio()}">
+                    Fondo cassa <span th:text="${@formato.euro(conto.fondoCassa)}">40,00 €</span>
+                    <th:block th:if="${ultimoConteggio}">
+                        · ultimo conteggio <span th:text="${@formato.data(ultimoConteggio.data)}">03/12/2026</span>
+                    </th:block>
+                </div>
             </div>
+        </div>
 
-            <!-- Con registrazioni già presenti, tipo e saldo iniziale non si cambiano più -->
-            <th:block th:with="bloccato=${conto != null and conto.haRegistrazioni}">
-                <div class="mb-3">
-                    <label for="tipo" class="form-label">Tipo</label>
-                    <select class="form-select" th:field="*{tipo}" th:disabled="${bloccato}">
-                        <option value="CONTANTI">Contanti</option>
-                        <option value="BANCA">Banca</option>
-                    </select>
-                    <input type="hidden" th:if="${bloccato}" th:field="*{tipo}">
-                </div>
+        <!-- Azioni: solo per chi ha il permesso di questo conto -->
+        <div th:if="${puoGestire}" class="mb-4">
+            <a th:if="${conto.conConteggio()}" th:href="@{/cassa/conti/{id}/conteggio(id=${conto.id})}"
+               class="btn btn-primary btn-lg w-100 mb-2">
+                <i class="bi bi-calculator me-1"></i>Conteggio di chiusura
+            </a>
+            <!-- Punto incontro: entrate e spese risultano dal conteggio, a mano solo lo spostamento -->
+            <a th:if="${conto.conConteggio()}" th:href="@{/cassa/conti/{id}/giroconto(id=${conto.id})}"
+               class="btn btn-outline-primary w-100">
+                <i class="bi bi-arrow-left-right me-1"></i>Sposta in cassa
+            </a>
+            <div class="d-flex gap-2" th:unless="${conto.conConteggio()}">
+                <a th:href="@{/cassa/conti/{id}/spesa(id=${conto.id})}" class="btn btn-outline-danger flex-fill">
+                    <i class="bi bi-dash-lg me-1"></i>Spesa
+                </a>
+                <a th:href="@{/cassa/conti/{id}/entrata(id=${conto.id})}" class="btn btn-outline-success flex-fill">
+                    <i class="bi bi-plus-lg me-1"></i>Entrata
+                </a>
+                <a th:href="@{/cassa/conti/{id}/giroconto(id=${conto.id})}" class="btn btn-outline-primary flex-fill">
+                    <i class="bi bi-arrow-left-right me-1"></i>Giroconto
+                </a>
+            </div>
+        </div>
 
-                <div class="row g-3 mb-1">
-                    <div class="col-6">
-                        <label for="saldoIniziale" class="form-label">Saldo iniziale (€)</label>
-                        <input type="number" step="0.01" inputmode="decimal" class="form-control"
-                               th:field="*{saldoIniziale}" th:errorclass="is-invalid" th:readonly="${bloccato}">
-                        <div class="invalid-feedback" th:errors="*{saldoIniziale}"></div>
-                    </div>
-                    <div class="col-6">
-                        <label for="dataSaldoIniziale" class="form-label">alla data del</label>
-                        <input type="date" class="form-control" th:field="*{dataSaldoIniziale}"
-                               th:errorclass="is-invalid" th:readonly="${bloccato}">
-                        <div class="invalid-feedback" th:errors="*{dataSaldoIniziale}"></div>
-                    </div>
-                </div>
-                <div class="form-text mb-3" th:if="${bloccato}">
-                    Il conto ha già delle registrazioni: tipo e saldo iniziale non si possono più cambiare.
-                </div>
+        <!-- Navigazione per mese, con i totali -->
+        <nav class="d-flex align-items-center justify-content-between mb-1" aria-label="Mese">
+            <a th:if="${estratto.precedente}" class="btn btn-link px-2" aria-label="Mese precedente"
+               th:href="@{/cassa/conti/{id}(id=${conto.id},mese=${estratto.precedente})}">
+                <i class="bi bi-chevron-left"></i></a>
+            <span th:unless="${estratto.precedente}" class="btn btn-link px-2 disabled" aria-hidden="true">
+                <i class="bi bi-chevron-left"></i></span>
+            <h2 class="h6 mb-0" th:text="${@formato.mese(estratto.mese)}">Dicembre 2026</h2>
+            <a th:if="${estratto.successivo}" class="btn btn-link px-2" aria-label="Mese successivo"
+               th:href="@{/cassa/conti/{id}(id=${conto.id},mese=${estratto.successivo})}">
+                <i class="bi bi-chevron-right"></i></a>
+            <span th:unless="${estratto.successivo}" class="btn btn-link px-2 disabled" aria-hidden="true">
+                <i class="bi bi-chevron-right"></i></span>
+        </nav>
+        <div class="d-flex flex-wrap justify-content-center column-gap-3 small text-body-secondary mb-3">
+            <th:block th:if="${conto.conConteggio()}">
+                <span>Incassi <strong class="importo-entrata"
+                        th:text="${@formato.euroConSegno(estratto.entrate.subtract(estratto.uscite))}">+1.240,00 €</strong></span>
+                <span th:text="${estratto.giorni.size() == 1} ? '1 serata' : ${estratto.giorni.size()} + ' serate'">12 serate</span>
             </th:block>
+            <th:block th:unless="${conto.conConteggio()}">
+                <span>Entrate <strong class="importo-entrata"
+                        th:text="${@formato.euroConSegno(estratto.entrate)}">+1.240,00 €</strong></span>
+                <span>Uscite <strong class="importo-uscita"
+                        th:text="${@formato.euroConSegno(estratto.uscite.negate())}">−380,00 €</strong></span>
+            </th:block>
+            <span>Saldo a fine mese <strong th:text="${@formato.euro(estratto.saldoFine)}">2.115,40 €</strong></span>
+        </div>
 
-            <fieldset class="border rounded p-3 mb-3">
-                <legend class="fs-6 fw-semibold float-none w-auto px-1 mb-0">Chiusura serale</legend>
-                <p class="form-text mt-0">Solo per i conti in contanti che si chiudono a fine serata,
-                    come il punto incontro. Per gli altri lascia vuoto.</p>
-                <div class="row g-3">
-                    <div class="col-sm-5">
-                        <label for="fondoCassa" class="form-label">Fondo cassa (€)</label>
-                        <input type="number" step="0.01" min="0" inputmode="decimal" class="form-control"
-                               th:field="*{fondoCassa}" th:errorclass="is-invalid">
-                        <div class="invalid-feedback" th:errors="*{fondoCassa}"></div>
-                    </div>
-                    <div class="col-sm-7">
-                        <label for="contoVersamentoId" class="form-label">Versamento verso</label>
-                        <select class="form-select" th:field="*{contoVersamentoId}" th:errorclass="is-invalid">
-                            <option value="">—</option>
-                            <option th:each="c : ${altriConti}" th:value="${c.id}" th:text="${c.nome}">Cassa tesoriere</option>
-                        </select>
-                        <div class="invalid-feedback" th:errors="*{contoVersamentoId}"></div>
-                    </div>
-                </div>
-            </fieldset>
+        <p class="text-body-secondary text-center" th:if="${estratto.vuoto()}">Nessun movimento in questo mese.</p>
 
-            <div class="form-check mb-4">
-                <input class="form-check-input" type="checkbox" th:field="*{attivo}">
-                <label class="form-check-label" for="attivo1">Attivo</label>
+        <!-- Punto incontro: una riga per serata, toccandola si vedono i movimenti -->
+        <div th:if="${conto.conConteggio() and !estratto.vuoto()}" class="serate">
+            <div class="row g-0 small text-body-secondary border-bottom pb-1">
+                <div class="col-3">Serata</div>
+                <div class="col-3 text-end">Incasso</div>
+                <div class="col-3 text-end">In cassa</div>
+                <div class="col-3 text-end">Resta</div>
             </div>
+            <details th:each="g : ${estratto.giorni}" class="border-bottom">
+                <summary class="row g-0 py-2 align-items-center">
+                    <div class="col-3 text-nowrap" th:text="${@formato.giornoBreve(g.data)}">ven 4 dic</div>
+                    <div class="col-3 text-end text-nowrap fw-semibold"
+                         th:classappend="${g.risultato().signum() < 0} ? 'importo-uscita' : 'importo-entrata'"
+                         th:text="${g.risultato().signum() == 0} ? '—' : ${@formato.euroConSegno(g.risultato())}">+226,60</div>
+                    <div class="col-3 text-end text-nowrap importo-giroconto"
+                         th:text="${g.giroconti.signum() == 0} ? '—' : ${@formato.euroConSegno(g.giroconti)}">−195,00</div>
+                    <div class="col-3 text-end text-nowrap" th:text="${@formato.euro(g.saldoFine)}">81,60</div>
+                </summary>
+                <ul class="list-unstyled small ps-3 pb-2 mb-0">
+                    <th:block th:each="m : ${g.movimenti}"><li th:replace="~{componenti :: movimento(${m})}"></li></th:block>
+                </ul>
+            </details>
+        </div>
 
-            <button type="submit" class="btn btn-primary btn-lg w-100">Salva</button>
-        </form>
+        <!-- Altri conti: movimenti raggruppati per giorno -->
+        <section th:unless="${conto.conConteggio()}" th:each="g : ${estratto.giorni}" class="mb-3">
+            <h3 class="small text-uppercase text-body-secondary fw-semibold border-bottom pb-1 mb-1"
+                th:text="${@formato.giorno(g.data)}">venerdì 4 dicembre</h3>
+            <ul class="list-unstyled mb-0">
+                <th:block th:each="m : ${g.movimenti}"><li th:replace="~{componenti :: movimento(${m})}"></li></th:block>
+            </ul>
+        </section>
     </main>
 </div>
 <th:block th:replace="~{componenti :: script}"></th:block>

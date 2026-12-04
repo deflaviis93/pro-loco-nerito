@@ -55,10 +55,9 @@
                 <li class="nav-item">
                     <a class="nav-link" th:href="@{/}"><i class="bi bi-house me-2"></i>Home</a>
                 </li>
-                <li class="nav-item" sec:authorize="hasAuthority('CASSA_SERALE')">
-                    <a class="nav-link" th:href="@{/cassa/chiusura}"><i class="bi bi-moon-stars me-2"></i>Chiusura serale</a>
-                </li>
-                <li class="nav-item" sec:authorize="hasAuthority('CASSA_SCRITTURA')">
+                <!-- Chi gestisce un solo conto (es. il punto incontro) arriva dritto a quel conto -->
+                <li class="nav-item"
+                    sec:authorize="hasAnyAuthority('CASSA_LETTURA', 'CONTO_CASSA', 'CONTO_BANCA', 'CONTO_PUNTO_INCONTRO')">
                     <a class="nav-link" th:href="@{/cassa/conti}"><i class="bi bi-wallet2 me-2"></i>Conti</a>
                 </li>
             </ul>
@@ -82,6 +81,22 @@
 <div th:fragment="messaggi" th:if="${messaggio}" class="alert alert-success" role="status" th:text="${messaggio}">
     Salvato.
 </div>
+
+<!-- Una riga di movimento: pallino colorato, titolo, categoria o descrizione, importo con segno -->
+<li th:fragment="movimento(m)" class="d-flex align-items-center gap-2 py-2 movimento"
+    th:classappend="${m.stornato} ? 'stornato'">
+    <span class="pallino" th:classappend="${m.giroconto} ? 'pallino-giroconto' : (${m.entrata()} ? 'pallino-entrata' : 'pallino-uscita')">
+        <i class="bi" th:classappend="${m.giroconto} ? 'bi-arrow-left-right' : (${m.entrata()} ? 'bi-arrow-down-left' : 'bi-arrow-up-right')"></i>
+    </span>
+    <div class="flex-grow-1 text-truncate">
+        <div class="text-truncate titolo" th:text="${m.titolo()}">Incasso bar</div>
+        <div class="small text-body-secondary text-truncate" th:if="${m.sottotitolo()}" th:text="${m.sottotitolo()}">
+            Conteggio di chiusura</div>
+    </div>
+    <span class="fw-semibold text-nowrap importo"
+          th:classappend="${m.giroconto} ? 'importo-giroconto' : (${m.entrata()} ? 'importo-entrata' : 'importo-uscita')"
+          th:text="${@formato.euroConSegno(m.importo)}">+226,60 €</span>
+</li>
 
 <th:block th:fragment="script">
     <script th:src="@{/webjars/bootstrap/dist/js/bootstrap.bundle.min.js}"></script>

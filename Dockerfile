@@ -3,7 +3,7 @@
 #   docker buildx build --platform linux/arm64 -t pro-loco-nerito .
 
 # --- 1. Compilazione --------------------------------------------------
-FROM maven:3.9-eclipse-temurin-25 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /src
 
 # Prima solo il pom: le dipendenze restano in cache finché non cambia

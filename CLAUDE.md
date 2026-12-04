@@ -32,14 +32,17 @@ sotto-package per funzionalità (`sicurezza`, poi `cassa`, `soci`, ...). Lingua 
 - Profili Spring: `dev`, `staging`, `prod`. Segreti solo in variabili d'ambiente / `.env` (in `.gitignore`).
 - GitHub Actions (`.github/workflows/ci.yml`): job `test` (`./mvnw verify` con Testcontainers)
   e `dockerfile` (build di prova `linux/arm64` su runner ARM) su ogni PR e push.
-  Sono i check obbligatori del ruleset "Protezione main e develop" (PR obbligatoria,
-  0 approvazioni, niente force push): se rinomini i job, aggiorna il ruleset.
+  Sono i check obbligatori dei ruleset `main-rules` e `develop-rules` (PR obbligatoria,
+  0 approvazioni, niente force push né cancellazione): se rinomini i job, aggiorna i ruleset.
+  `develop` richiede il ramo aggiornato; `main` no (altrimenti le release si bloccano).
+- Ramo di default su GitHub: `develop` (le PR puntano lì; verso `main` solo le release).
 - Dependabot settimanale verso `develop` (Maven, actions, Docker; Postgres resta sulla 16).
 - Versioni: **ogni merge su `main` è una release**, numerata in **CalVer automatico**
   `AAAA.M.N` (es. 2027.1.0, 2027.1.1, 2027.3.0: N riparte da 0 ogni mese), calcolata dalla CI
   dall'ultimo tag. Per ogni release: immagine `:AAAA.M.N` + `:latest`, tag git `vAAAA.M.N`,
   GitHub Release con note generate dalle PR. Versione nel pom via `${revision}`.
-  PR verso `main` con merge commit (mai squash), verso `develop` squash.
+  PR verso `main`: solo merge commit (imposto dal ruleset). Verso `develop`: squash per
+  le feature, merge commit solo per riallineare `main` → `develop` dopo un hotfix.
 - Deploy da GitHub Actions via SSH con l'utente `deploy` della VM: la sua chiave ha una
   forced command in `authorized_keys` (può solo lanciare `deploy.sh staging|prod`, niente
   shell né tunnel); host key fissata nei segreti; segreti negli environment GitHub

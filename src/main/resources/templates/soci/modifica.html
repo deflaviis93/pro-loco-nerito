@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head(${socio} ? 'Modifica socio' : 'Nuovo socio')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="${socio} ? @{/soci/{id}(id=${socio.id})} : @{/soci}" class="small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> <span th:text="${socio} ? ${socio.nomeCompleto()} : 'Soci'">Soci</span></a>
+        <h1 class="h4 mt-2 mb-3" th:text="${socio} ? 'Modifica socio' : 'Nuovo socio'">Nuovo socio</h1>
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <form method="post" th:object="${form}" novalidate
+              th:action="${socio} ? @{/soci/{id}(id=${socio.id})} : @{/soci}">
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                    <label for="nome" class="form-label">Nome</label>
+                    <input type="text" class="form-control" th:field="*{nome}" th:errorclass="is-invalid"
+                           maxlength="60" autocomplete="off" required>
+                    <div class="invalid-feedback" th:errors="*{nome}"></div>
+                </div>
+                <div class="col-sm-6">
+                    <label for="cognome" class="form-label">Cognome</label>
+                    <input type="text" class="form-control" th:field="*{cognome}" th:errorclass="is-invalid"
+                           maxlength="60" autocomplete="off" required>
+                    <div class="invalid-feedback" th:errors="*{cognome}"></div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                    <label for="email" class="form-label">Email</label>
+                    <input type="email" class="form-control" th:field="*{email}" th:errorclass="is-invalid"
+                           maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false"
+                           th:readonly="${!puoGestireAccesso}">
+                    <div class="invalid-feedback" th:errors="*{email}"></div>
+                    <div class="form-text" th:if="${puoGestireAccesso}">Serve per entrare nell'app.</div>
+                    <div class="form-text" th:unless="${puoGestireAccesso}">La cambia l'amministratore.</div>
+                </div>
+                <div class="col-sm-6">
+                    <label for="telefono" class="form-label">Telefono</label>
+                    <input type="tel" class="form-control" th:field="*{telefono}" th:errorclass="is-invalid"
+                           maxlength="20" autocomplete="off">
+                    <div class="invalid-feedback" th:errors="*{telefono}"></div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label for="codiceFiscale" class="form-label">Codice fiscale</label>
+                <input type="text" class="form-control text-uppercase font-monospace" th:field="*{codiceFiscale}"
+                       th:errorclass="is-invalid" maxlength="16" autocomplete="off" autocapitalize="characters"
+                       spellcheck="false">
+                <div class="invalid-feedback" th:errors="*{codiceFiscale}"></div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label for="dataNascita" class="form-label">Data di nascita</label>
+                    <input type="date" class="form-control" th:field="*{dataNascita}" th:errorclass="is-invalid">
+                    <div class="invalid-feedback" th:errors="*{dataNascita}"></div>
+                </div>
+                <div class="col-6">
+                    <label for="luogoNascita" class="form-label">Luogo di nascita</label>
+                    <input type="text" class="form-control" th:field="*{luogoNascita}" th:errorclass="is-invalid"
+                           maxlength="60" autocomplete="off">
+                    <div class="invalid-feedback" th:errors="*{luogoNascita}"></div>
+                </div>
+            </div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6 mb-2">Residenza</legend>
+                <div class="mb-2">
+                    <label for="indirizzo" class="visually-hidden">Indirizzo</label>
+                    <input type="text" class="form-control" th:field="*{indirizzo}" th:errorclass="is-invalid"
+                           maxlength="120" placeholder="Indirizzo" autocomplete="off">
+                    <div class="invalid-feedback" th:errors="*{indirizzo}"></div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-3">
+                        <label for="cap" class="visually-hidden">CAP</label>
+                        <input type="text" class="form-control" th:field="*{cap}" th:errorclass="is-invalid"
+                               maxlength="5" inputmode="numeric" placeholder="CAP" autocomplete="off">
+                        <div class="invalid-feedback" th:errors="*{cap}"></div>
+                    </div>
+                    <div class="col-6">
+                        <label for="comune" class="visually-hidden">Comune</label>
+                        <input type="text" class="form-control" th:field="*{comune}" th:errorclass="is-invalid"
+                               maxlength="60" placeholder="Comune" autocomplete="off">
+                        <div class="invalid-feedback" th:errors="*{comune}"></div>
+                    </div>
+                    <div class="col-3">
+                        <label for="provincia" class="visually-hidden">Provincia</label>
+                        <input type="text" class="form-control text-uppercase" th:field="*{provincia}"
+                               th:errorclass="is-invalid" maxlength="2" placeholder="Prov." autocomplete="off">
+                        <div class="invalid-feedback" th:errors="*{provincia}"></div>
+                    </div>
+                </div>
+            </fieldset>
+
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label for="dataAmmissione" class="form-label">Ammissione</label>
+                    <input type="date" class="form-control" th:field="*{dataAmmissione}" th:errorclass="is-invalid">
+                    <div class="invalid-feedback" th:errors="*{dataAmmissione}"></div>
+                </div>
+                <div class="col-6">
+                    <label for="dataCessazione" class="form-label">Cessazione</label>
+                    <input type="date" class="form-control" th:field="*{dataCessazione}" th:errorclass="is-invalid"
+                           th:readonly="${!puoGestireAccesso}">
+                    <div class="invalid-feedback" th:errors="*{dataCessazione}"></div>
+                </div>
+                <div class="form-text mt-1">Senza data di ammissione è solo un account, non un socio.
+                    Con la cessazione non può più entrare nell'app; i soci non si cancellano.</div>
+            </div>
+
+            <div class="mb-4">
+                <label for="note" class="form-label">Note</label>
+                <textarea class="form-control" rows="2" maxlength="500" th:field="*{note}" th:errorclass="is-invalid"></textarea>
+                <div class="invalid-feedback" th:errors="*{note}"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100" th:text="${socio} ? 'Salva' : 'Aggiungi socio'">Salva</button>
+        </form>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

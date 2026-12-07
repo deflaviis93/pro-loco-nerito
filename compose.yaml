@@ -1,6 +1,7 @@
 # Ambiente locale: database + applicazione.
 #   Solo il DB (app da IDE o ./mvnw spring-boot:run):  docker compose up -d db
 #   DB + app (ricostruisce l'immagine dal Dockerfile):  docker compose up -d --build
+#   Email dell'app in locale (Mailpit, web su http://localhost:8025):  docker compose up -d mailpit
 name: pro-loco-nerito
 
 services:
@@ -42,8 +43,17 @@ services:
       PROLOCO_ADMIN_NOME: ${PROLOCO_ADMIN_NOME:-}
       PROLOCO_ADMIN_COGNOME: ${PROLOCO_ADMIN_COGNOME:-}
       PROLOCO_ADMIN_PASSWORD: ${PROLOCO_ADMIN_PASSWORD:-}
+      MAIL_HOST: mailpit
     ports:
       - "127.0.0.1:8080:8080"
+
+  # Finto server di posta: raccoglie le email senza spedirle
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   db-dati:

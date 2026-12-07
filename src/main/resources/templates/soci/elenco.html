@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Soci')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h1 class="h4 mb-0">Soci</h1>
+            <a th:if="${puoScrivere}" class="btn btn-primary" th:href="@{/soci/nuovo}">
+                <i class="bi bi-plus-lg me-1"></i>Nuovo socio</a>
+        </div>
+        <div th:replace="~{componenti :: messaggi}"></div>
+
+        <form method="get" th:action="@{/soci}" class="mb-3">
+            <div class="input-group mb-2">
+                <label for="q" class="visually-hidden">Cerca</label>
+                <input type="search" class="form-control" id="q" name="q" th:value="${q}"
+                       placeholder="Cerca per nome, email o codice fiscale">
+                <input type="hidden" name="filtro" th:value="${filtro}">
+                <button class="btn btn-outline-secondary" type="submit" aria-label="Cerca"><i class="bi bi-search"></i></button>
+            </div>
+            <div class="nav nav-pills small gap-1">
+                <a class="nav-link py-1 px-3" th:classappend="${filtro.name() == 'SOCI'} ? 'active'"
+                   th:href="@{/soci(filtro='SOCI',q=${q})}">Soci</a>
+                <a class="nav-link py-1 px-3" th:classappend="${filtro.name() == 'CESSATI'} ? 'active'"
+                   th:href="@{/soci(filtro='CESSATI',q=${q})}">Cessati</a>
+                <a class="nav-link py-1 px-3" th:classappend="${filtro.name() == 'TUTTI'} ? 'active'"
+                   th:href="@{/soci(filtro='TUTTI',q=${q})}">Tutti gli account</a>
+            </div>
+        </form>
+
+        <div class="alert alert-info" th:if="${soci.isEmpty()}">Nessuno da mostrare.</div>
+
+        <div class="small text-body-secondary mb-1" th:unless="${soci.isEmpty()}"
+             th:text="${soci.size() == 1} ? '1 persona' : ${soci.size()} + ' persone'">12 persone</div>
+        <div class="list-group list-group-flush">
+            <a th:each="s : ${soci}" th:href="@{/soci/{id}(id=${s.id})}"
+               class="list-group-item list-group-item-action px-0 d-flex align-items-center gap-2">
+                <i class="bi bi-person-circle fs-4 text-body-secondary"></i>
+                <div class="flex-grow-1 text-truncate">
+                    <div class="text-truncate fw-semibold" th:text="${s.nomeCompleto()}">Rossi Mario</div>
+                    <div class="small text-body-secondary text-truncate"
+                         th:text="${s.email} ?: (${s.telefono} ?: 'senza email')">mario@example.org</div>
+                </div>
+                <span th:unless="${s.socio()}" class="badge text-bg-light">non socio</span>
+                <span th:if="${s.cessato}" class="badge text-bg-secondary">cessato</span>
+                <span class="badge" th:classappend="${s.statoAccesso().classe}"
+                      th:text="${s.statoAccesso().etichetta}">Accesso attivo</span>
+            </a>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

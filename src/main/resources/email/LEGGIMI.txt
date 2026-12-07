@@ -1,0 +1,11 @@
+Testi delle email dell'app. Si possono cambiare liberamente (serve un nuovo rilascio).
+
+Ogni file è una email:
+- la prima riga "Oggetto: ..." è l'oggetto;
+- poi i paragrafi, separati da una riga vuota;
+- {nome}, {link}, {giorni}... sono sostituiti dall'app (quali ci sono è scritto in cima a ogni file);
+- una riga tutta tra parentesi quadre, es. [Scegli la password], diventa il pulsante
+  con il link (nella versione solo testo diventa il link scritto per intero);
+- le righe che iniziano con # sono commenti e non finiscono nell'email.
+
+firma.txt è aggiunta in fondo a tutte le email. Il logo è static/img/logo.png, allegato al messaggio.

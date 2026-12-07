@@ -1,0 +1,16 @@
+# Invito all'app. Segnaposto: {nome}, {email}, {giorni}, {link}
+Oggetto: Il tuo accesso all'app della Pro Loco Nerito
+
+Ciao {nome},
+
+il tuo accesso all'app della Pro Loco Nerito è pronto. Per attivarlo scegli la tua password:
+
+[Scegli la password]
+
+Il link vale {giorni} giorni e si può usare una volta sola.
+
+Per entrare userai questo indirizzo email ({email}) e la password che hai scelto.
+
+Consiglio: dal telefono apri l'app nel browser e scegli "Aggiungi a schermata Home": la ritroverai tra le altre app.
+
+Se non aspettavi questo invito, puoi ignorare questa email.

@@ -2,9 +2,12 @@ package it.proloconerito;
 
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
+
+import it.proloconerito.email.EmailDiProva;
 
 /**
  * Postgres vero per i test, inizializzato con lo stesso script del compose:
@@ -24,6 +27,13 @@ public class TestcontainersConfiguration {
                 .withCopyFileToContainer(
                         MountableFile.forHostPath("docker/01-crea-utenti.sh"),
                         "/docker-entrypoint-initdb.d/01-crea-utenti.sh");
+    }
+
+    /** Le email dei test non partono: si leggono da qui. */
+    @Bean
+    @Primary
+    EmailDiProva emailDiProva() {
+        return new EmailDiProva();
     }
 
     @Bean

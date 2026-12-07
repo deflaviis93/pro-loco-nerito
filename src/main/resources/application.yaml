@@ -20,6 +20,24 @@ spring:
   thymeleaf:
     cache: true
 
+  # Email dell'app (inviti, reset password). Produzione: SMTP Aruba, smtps.aruba.it:465
+  # con la casella noreply@. Senza MAIL_HOST l'invio fallisce con un messaggio chiaro.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:465}
+    protocol: ${MAIL_PROTOCOL:smtps}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtps.auth: true
+      mail.smtps.connectiontimeout: 10000
+      mail.smtps.timeout: 10000
+      mail.smtps.writetimeout: 10000
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
 server:
   forward-headers-strategy: framework   # dietro Cloudflare Tunnel
   servlet:
@@ -36,6 +54,10 @@ management:
     health:
       probes:
         enabled: true
+  # Il server di posta non decide se l'app è in salute (né il deploy)
+  health:
+    mail:
+      enabled: false
 
 # Primo amministratore: usato solo se la tabella utenti è vuota
 proloco:
@@ -45,6 +67,10 @@ proloco:
     nome: ${PROLOCO_ADMIN_NOME:}
     cognome: ${PROLOCO_ADMIN_COGNOME:}
     password: ${PROLOCO_ADMIN_PASSWORD:}
+  email:
+    mittente: ${PROLOCO_EMAIL_MITTENTE:}
+    # Indirizzo pubblico dell'app, per i link nelle email (es. https://cassa.example.org)
+    url-base: ${PROLOCO_EMAIL_URL_BASE:http://localhost:8080}
 
 # Date nei form in formato ISO (aaaa-mm-gg), quello dei campi <input type="date">
 spring.mvc.format.date: iso

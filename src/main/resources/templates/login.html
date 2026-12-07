@@ -16,6 +16,9 @@
             <div class="alert alert-success" th:if="${param.logout}" role="status">
                 Sei uscito.
             </div>
+            <div class="alert alert-success" th:if="${messaggio}" th:text="${messaggio}" role="status">
+                Password salvata.
+            </div>
 
             <form method="post" th:action="@{/login}">
                 <div class="mb-3">
@@ -23,13 +26,21 @@
                     <input type="text" class="form-control form-control-lg" id="username" name="username"
                            autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
                 </div>
-                <div class="mb-4">
+                <div class="mb-3">
                     <label for="password" class="form-label">Password</label>
                     <input type="password" class="form-control form-control-lg" id="password" name="password"
                            autocomplete="current-password" required>
                 </div>
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" id="ricordami" name="ricordami" checked>
+                    <label class="form-check-label" for="ricordami">Ricordami su questo dispositivo</label>
+                    <div class="form-text mt-0">Toglilo se il telefono o il computer non è tuo.</div>
+                </div>
                 <button type="submit" class="btn btn-primary btn-lg w-100">Entra</button>
             </form>
+            <div class="text-center mt-3">
+                <a th:href="@{/accesso/password-dimenticata}" class="small">Password dimenticata?</a>
+            </div>
         </div>
     </div>
 </main>

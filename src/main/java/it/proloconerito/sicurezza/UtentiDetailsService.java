@@ -1,6 +1,7 @@
 package it.proloconerito.sicurezza;
 
 import java.util.HashSet;
+import java.util.List;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.GrantedAuthority;
@@ -27,14 +28,16 @@ public class UtentiDetailsService implements UserDetailsService {
 
     @Override
     public UtenteAutenticato loadUserByUsername(String login) {
-        // Utenti disattivati o con invito non ancora accettato: come se non esistessero,
-        // così il messaggio di errore non rivela quali account ci sono
+        // Utenti disattivati, soci cessati o con invito non ancora accettato: come se non
+        // esistessero, così il messaggio di errore non rivela quali account ci sono.
+        // I soci non hanno username: per Spring il nome utente è l'email
         RigaUtente utente = jdbc.sql("""
-                SELECT id, username, nome, cognome, password_hash
+                SELECT id, COALESCE(username, email) AS username, nome, cognome, password_hash
                 FROM utenti
                 WHERE (lower(username) = lower(:login) OR lower(email) = lower(:login))
                   AND attivo
                   AND password_hash IS NOT NULL
+                  AND (data_cessazione IS NULL OR data_cessazione > current_date)
                 """)
                 .param("login", login.strip())
                 .query(RigaUtente.class)
@@ -51,7 +54,17 @@ public class UtentiDetailsService implements UserDetailsService {
                 .query((rs, n) -> new SimpleGrantedAuthority(rs.getString(1)))
                 .list());
 
+        // Ordine di importanza per il menu: prima le cariche, poi il resto
+        List<String> ruoli = jdbc.sql("""
+                SELECT ruolo_codice FROM utenti_ruoli WHERE utente_id = :id
+                ORDER BY array_position(ARRAY['PRESIDENTE','SEGRETARIO','TESORIERE','CONSIGLIERE','ADMIN',
+                                              'CASSA_SERALE','SOCIO'], ruolo_codice), ruolo_codice
+                """)
+                .param("id", utente.id())
+                .query(String.class)
+                .list();
+
         return new UtenteAutenticato(utente.id(), utente.username(), utente.nome(), utente.cognome(),
-                utente.passwordHash(), permessi);
+                utente.passwordHash(), permessi, ruoli);
     }
 }

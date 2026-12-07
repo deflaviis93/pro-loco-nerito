@@ -106,7 +106,7 @@
                         <a class="nav-link" th:href="@{/profilo}"><i class="bi bi-person-gear me-2"></i>Profilo</a>
                     </li>
                 </ul>
-                <form method="post" th:action="@{/logout}">
+                <form method="post" th:action="@{/logout}" data-attesa="Esco…">
                     <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
                         <i class="bi bi-box-arrow-right me-1"></i>Esci
                     </button>
@@ -116,9 +116,24 @@
     </aside>
 </th:block>
 
-<!-- Messaggio di conferma dopo un redirect (flash attribute "messaggio") -->
-<div th:fragment="messaggi" th:if="${messaggio}" class="alert alert-success" role="status" th:text="${messaggio}">
-    Salvato.
+<!-- Messaggio di conferma dopo un redirect (flash attribute "messaggio"): avviso staccato dalla
+     pagina, in basso, che sparisce da solo (app.js) -->
+<div th:fragment="messaggi" th:if="${messaggio}" th:remove="tag">
+    <div th:replace="~{componenti :: avviso(${messaggio}, 'success')}"></div>
+</div>
+
+<!-- Avviso a scomparsa (toast): tipo success o danger. Gli errori restano un po' di più. -->
+<div th:fragment="avviso(testo, tipo)" class="toast-container position-fixed bottom-0 start-50 translate-middle-x avvisi">
+    <div class="toast align-items-center border-0" th:classappend="'text-bg-' + ${tipo}"
+         th:attr="role=${tipo == 'danger'} ? 'alert' : 'status',data-bs-delay=${tipo == 'danger'} ? 8000 : 4000"
+         aria-live="polite" aria-atomic="true">
+        <div class="d-flex align-items-center">
+            <i class="bi ms-3" th:classappend="${tipo == 'danger'} ? 'bi-exclamation-triangle' : 'bi-check-circle'"></i>
+            <div class="toast-body" th:text="${testo}">Salvato.</div>
+            <button type="button" class="btn-close btn-close-white me-2 ms-auto" data-bs-dismiss="toast"
+                    aria-label="Chiudi"></button>
+        </div>
+    </div>
 </div>
 
 <!-- Una riga di movimento: pallino colorato, titolo, categoria o descrizione, importo con segno.
@@ -154,9 +169,10 @@
     <label class="btn btn-outline-secondary w-100" for="file">
         <i class="bi bi-camera me-1"></i>Aggiungi scontrino o fattura
     </label>
-    <input type="file" class="visually-hidden" id="file" name="file" multiple
+    <!-- data-giustificativo scritto così: con th:attr un valore vuoto toglierebbe l'attributo -->
+    <input type="file" class="visually-hidden" id="file" name="file" multiple data-giustificativo
            accept="image/*,application/pdf"
-           th:attr="data-giustificativo='',data-dimensione-massima=${dimensioneMassima},data-pagine-massime=${pagineMassime}">
+           th:attr="data-dimensione-massima=${dimensioneMassima},data-pagine-massime=${pagineMassime}">
     <div class="form-text">Facoltativo. Foto o PDF; più pagine se il documento è lungo.
         Le foto vengono ridotte prima dell'invio.</div>
     <div class="anteprime mt-2" data-anteprime-di="file" aria-live="polite"></div>

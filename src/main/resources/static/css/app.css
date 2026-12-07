@@ -171,3 +171,24 @@
     border-radius: 50%; line-height: 1;
 }
 .anteprima .didascalia { font-size: 0.75rem; color: var(--bs-secondary-color); text-align: center; }
+
+/* Avvisi a scomparsa: in basso al centro, sopra la barra dei gesti del telefono */
+.avvisi { z-index: 1090; padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); width: min(100%, 28rem); }
+.avvisi .toast { width: 100%; }
+
+/* Attesa durante il salvataggio: copre la pagina (niente doppi tocchi) e si vede dopo un attimo,
+   così i salvataggi veloci non fanno lampeggiare lo schermo */
+.attesa {
+    position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+    background: rgb(0 0 0 / 0.35); animation: attesa-appare 0.2s ease 0.25s both;
+}
+.attesa[hidden] { display: none; }
+.attesa-box {
+    display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 1.25rem 1.75rem;
+    border-radius: var(--bs-border-radius-lg); background: var(--bs-body-bg); box-shadow: var(--bs-box-shadow);
+}
+@keyframes attesa-appare { from { opacity: 0; } to { opacity: 1; } }
+
+/* Pagina in preparazione (foto ancora da ridurre) */
+.anteprima.in-preparazione img { opacity: 0.5; }
+.anteprima .spinner-border { position: absolute; top: 2.25rem; left: 2.25rem; }

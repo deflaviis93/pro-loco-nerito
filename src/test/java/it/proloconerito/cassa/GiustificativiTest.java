@@ -128,6 +128,15 @@ class GiustificativiTest {
     }
 
     @Test
+    void ilCampoDelleFotoHaGliAttributiPerLaCompressione() throws Exception {
+        long cassa = prova.nuovaCoppia("100.00").cassa();
+        mvc.perform(get("/cassa/conti/" + cassa + "/spesa").with(user(utente(CassaDiProva.PERMESSO_CASSA))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-giustificativo")))
+                .andExpect(content().string(containsString("data-anteprime-di=\"file\"")));
+    }
+
+    @Test
     void senzaScontrinoLaSpesaRestaDaCompletareFinoAlMotivo() throws Exception {
         long cassa = prova.nuovaCoppia("100.00").cassa();
         UUID uuid = UUID.randomUUID();

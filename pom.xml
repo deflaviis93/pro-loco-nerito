@@ -21,7 +21,7 @@
         <java.version>25</java.version>
         <bootstrap.version>5.3.9</bootstrap.version>
         <bootstrap-icons.version>1.13.2</bootstrap-icons.version>
-        <htmx.version>2.0.11</htmx.version>
+        <htmx.version>4.0.2</htmx.version>
         <awssdk.version>2.60.0</awssdk.version>
     </properties>
 

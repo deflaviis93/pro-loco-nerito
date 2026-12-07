@@ -24,6 +24,11 @@ sotto-package per funzionalità (`sicurezza`, `cassa`, `puntoincontro`, poi `soc
   `cassa.<dominio>` → tunnel. Email dell'app via SMTP Aruba (`smtps.aruba.it:465`,
   casella `noreply@`).
 - Backup: `pg_dump` giornaliero, cifrato, copiato su Cloudflare R2.
+- File caricati (documenti, poi giustificativi): bucket **privati** su Oracle Object Storage
+  (Always Free 20 GB, API S3, stessa regione della VM), uno per ambiente (`proloco-staging`,
+  `proloco-prod`), utente IAM dedicato con Customer Secret Key limitato ai due bucket.
+  Variabili `ARCHIVIO_S3_*` nel `.env` della VM. Da fare: copia giornaliera del bucket di
+  produzione su R2 (`rclone copy`, non `sync`), perché VM e file stanno sullo stesso account Oracle.
 
 ## Git e ambienti
 
@@ -111,7 +116,7 @@ di GitHub (impostata in `git config --local user.email`).
   solo per isolare i test.
 - **giustificativi** + **giustificativi_file**: scontrini/fatture/ricevute (più pagine),
   `numero_prog` da scrivere a penna sulla carta. Foto compresse nel browser,
-  salvate su storage (interfaccia `DocumentStorage`: disco/bytea ora, R2 poi).
+  salvate nell'archivio (`archivio/ArchivioFile`, come i documenti).
   `movimenti.motivo_senza_documento` per le spese senza scontrino.
 - **utenti**, **ruoli**, **permessi**, **ruoli_permessi**, **utenti_ruoli** (V1). Il primo
   amministratore lo crea l'app al primo avvio dalle variabili `PROLOCO_ADMIN_*` (solo se
@@ -128,9 +133,20 @@ di GitHub (impostata in `git config --local user.email`).
   30 giorni dall'ultimo uso, token che cambia a ogni uso). I file statici hanno una catena di filtri
   a parte senza ricordami (richieste parallele = falso furto di cookie). Cambio di password, email o
   abilitazione cancella i dispositivi (`TokenUtenti.chiudiTutti`); dal profilo "Esci da tutti i dispositivi".
+- **documenti** (V9, package `documenti`): statuto, bilanci, verbali... Categoria fissa
+  (enum `CategoriaDocumento`), titolo, data, descrizione, `visibilita` (`SOCI` o `DIRETTIVO`),
+  `archiviato`. Un file per documento (PDF, JPEG o PNG, max 20 MB, tipo riconosciuto dai primi
+  byte), nel database solo `chiave_file`, nome, tipo, dimensione e SHA-256. Il file non si cambia e
+  i documenti non si cancellano (permessi di colonna per `proloco_app`): per correggere si carica
+  un nuovo documento e si archivia il vecchio. I file passano sempre dall'app (niente URL firmati).
+- **Archivio dei file** (`archivio/ArchivioFile`): `ArchivioS3` (staging/produzione, predefinito)
+  o `ArchivioSuDisco` (profilo `dev`: `dati/archivio`, nei test `target/archivio-test`), scelto con
+  `proloco.archivio.tipo`. Chiavi generate dall'app (`documenti/<uuid>`). Senza `ARCHIVIO_S3_*`
+  l'app parte e caricamento/download danno un errore chiaro. Test S3 con `adobe/s3mock`
+  (le immagini MinIO non sono più pubbliche).
 - Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
 - Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
-  conti, movimenti, cassetti e serate). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
+  conti, movimenti, cassetti, serate e documenti). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
 
 ## Regole di dominio
 
@@ -164,12 +180,16 @@ Soci: `SOCI_LETTURA` consulta, `SOCI_SCRITTURA` inserisce, modifica e invita. Re
 (`AccessoSoci`): per chi ha ruoli diversi da SOCIO email, cessazione e accesso li cambia solo
 `UTENTI_GESTIONE`, che è anche l'unico ad assegnare i ruoli (`/utenti/{id}/ruoli`; deve restare
 almeno un utente con `UTENTI_GESTIONE`, nessuno se lo toglie da solo).
+Documenti: `DOCUMENTI_LETTURA` consulta quelli per tutti i soci, `DOCUMENTI_RISERVATI` (V9) anche
+quelli del direttivo, `DOCUMENTI_CARICA` carica, modifica e archivia (`AccessoDocumenti`). Un
+riservato per chi non può vederlo risponde 404; solo chi ha `DOCUMENTI_RISERVATI` rende riservato
+un documento.
 Profilo (`/profilo`, package `profilo`, per tutti): ognuno vede i propri dati, corregge solo telefono e
 residenza e cambia la password (con quella attuale). Il resto del libro soci, email compresa, lo
 cambia chi gestisce i soci.
 - SOCIO: documenti, rendiconti approvati, avvisi, eventi, propria tessera. Niente dati personali altrui, niente movimenti di dettaglio.
 - CASSA_SERALE: `PUNTO_INCONTRO` (vede solo il menu "Punto incontro", non i conti).
-- Consigliere: lettura completa di cassa e soci.
+- Consigliere: lettura completa di cassa e soci, documenti riservati compresi.
 - TESORIERE: `CASSA_LETTURA` + i due `CONTO_*` + `PUNTO_INCONTRO` + `EVENTI_GESTIONE` + `SOCI_*` (V7). PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
 
 ## UI

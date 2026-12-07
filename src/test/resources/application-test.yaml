@@ -5,3 +5,7 @@ proloco:
     nome: Mario
     cognome: Rossi
     password: password-di-prova
+  # File dei test su disco, sotto target/ (ArchivioS3Test prova a parte S3 con MinIO)
+  archivio:
+    tipo: disco
+    cartella: target/archivio-test

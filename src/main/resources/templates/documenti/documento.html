@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head(${d.titolo})}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="@{/documenti}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Documenti</a>
+        <div class="d-flex align-items-center justify-content-between mt-2 mb-1">
+            <h1 class="h4 mb-0" th:text="${d.titolo}">Bilancio 2027</h1>
+            <a th:if="${puoCaricare}" th:href="@{/documenti/{id}/modifica(id=${d.id})}"
+               class="btn btn-link text-body-secondary" aria-label="Modifica" title="Modifica">
+                <i class="bi bi-pencil fs-5"></i></a>
+        </div>
+        <div class="mb-3">
+            <span class="badge text-bg-light" th:text="${d.categoria.etichetta}">Bilanci e rendiconti</span>
+            <span th:if="${d.riservato()}" class="badge text-bg-warning"><i class="bi bi-lock"></i> Solo il direttivo</span>
+            <span th:if="${d.archiviato}" class="badge text-bg-secondary">archiviato</span>
+        </div>
+        <div th:replace="~{componenti :: messaggi}"></div>
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <a class="btn btn-primary" th:href="@{/documenti/{id}/file(id=${d.id})}" target="_blank" rel="noopener">
+                <i class="bi bi-eye me-1"></i>Apri</a>
+            <a class="btn btn-outline-primary" th:href="@{/documenti/{id}/file(id=${d.id},scarica=1)}">
+                <i class="bi bi-download me-1"></i>Scarica</a>
+        </div>
+
+        <p th:if="${d.descrizione}" style="white-space: pre-line" th:text="${d.descrizione}">Descrizione</p>
+
+        <dl class="row small mb-4">
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Data</dt>
+            <dd class="col-7 col-sm-8" th:text="${@formato.data(d.dataDocumento)}">30/04/2027</dd>
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">File</dt>
+            <dd class="col-7 col-sm-8 text-break" th:text="${d.nomeFile} + ' (' + ${d.dimensioneLeggibile()} + ')'">
+                bilancio.pdf (532 KB)</dd>
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Caricato</dt>
+            <dd class="col-7 col-sm-8"
+                th:text="${@formato.data(d.caricatoIl.atZoneSameInstant(T(it.proloconerito.ConfigurazioneGenerale).FUSO).toLocalDate())} + ' da ' + ${d.caricatoDa}">
+                02/05/2027 da Mario Rossi</dd>
+        </dl>
+
+        <form th:if="${puoCaricare}" method="post" th:action="@{/documenti/{id}/archivio(id=${d.id})}">
+            <input type="hidden" name="archiviato" th:value="${!d.archiviato}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary" th:unless="${d.archiviato}">
+                <i class="bi bi-archive me-1"></i>Archivia</button>
+            <button type="submit" class="btn btn-sm btn-outline-secondary" th:if="${d.archiviato}">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Ripristina</button>
+            <div class="form-text" th:unless="${d.archiviato}">
+                Un documento archiviato non si vede più nell'elenco, ma non si cancella.
+                Per sostituire il file caricane uno nuovo e archivia questo.</div>
+        </form>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Documenti')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h1 class="h4 mb-0">Documenti</h1>
+            <a th:if="${puoCaricare}" class="btn btn-primary" th:href="@{/documenti/nuovo(categoria=${categoria})}">
+                <i class="bi bi-plus-lg me-1"></i>Carica</a>
+        </div>
+        <div th:replace="~{componenti :: messaggi}"></div>
+
+        <!-- Filtri: categoria (pillole), anno e archiviati -->
+        <div class="nav nav-pills small gap-1 mb-2 flex-nowrap overflow-auto">
+            <a class="nav-link py-1 px-3 text-nowrap" th:classappend="${categoria == null} ? 'active'"
+               th:href="@{/documenti(anno=${anno},archiviati=${archiviati ? true : null})}">Tutti</a>
+            <a th:each="c : ${categorie}" class="nav-link py-1 px-3 text-nowrap"
+               th:classappend="${categoria == c} ? 'active'"
+               th:href="@{/documenti(categoria=${c},anno=${anno},archiviati=${archiviati ? true : null})}"
+               th:text="${c.etichetta}">Statuto</a>
+        </div>
+        <form method="get" th:action="@{/documenti}" class="d-flex flex-wrap align-items-center gap-3 mb-3"
+              th:if="${!anni.isEmpty() or puoCaricare}">
+            <input type="hidden" name="categoria" th:if="${categoria}" th:value="${categoria}">
+            <div class="d-flex align-items-center gap-2" th:unless="${anni.isEmpty()}">
+                <label for="anno" class="small text-body-secondary">Anno</label>
+                <select class="form-select form-select-sm w-auto" id="anno" name="anno" onchange="this.form.submit()">
+                    <option value="">Tutti</option>
+                    <option th:each="a : ${anni}" th:value="${a}" th:text="${a}" th:selected="${a == anno}">2027</option>
+                </select>
+            </div>
+            <div class="form-check form-switch small mb-0" th:if="${puoCaricare}">
+                <input class="form-check-input" type="checkbox" role="switch" id="archiviati" name="archiviati"
+                       value="true" th:checked="${archiviati}" onchange="this.form.submit()">
+                <label class="form-check-label" for="archiviati">Mostra archiviati</label>
+            </div>
+            <noscript><button class="btn btn-sm btn-outline-secondary" type="submit">Filtra</button></noscript>
+        </form>
+
+        <div class="alert alert-info" th:if="${totale == 0}">Nessun documento da mostrare.</div>
+
+        <section th:each="gruppo : ${perAnno}" class="mb-3">
+            <h2 class="h6 text-body-secondary border-bottom pb-1 mb-0" th:text="${gruppo.key}">2027</h2>
+            <div class="list-group list-group-flush">
+                <a th:each="d : ${gruppo.value}" th:href="@{/documenti/{id}(id=${d.id})}"
+                   class="list-group-item list-group-item-action px-0 d-flex align-items-center gap-2"
+                   th:classappend="${d.archiviato} ? 'opacity-50'">
+                    <i class="bi fs-4 text-body-secondary"
+                       th:classappend="${d.pdf()} ? 'bi-file-earmark-pdf' : 'bi-file-earmark-image'"></i>
+                    <div class="flex-grow-1 text-truncate">
+                        <div class="text-truncate fw-semibold" th:text="${d.titolo}">Bilancio 2027</div>
+                        <div class="small text-body-secondary text-truncate"
+                             th:text="${d.categoria.etichetta} + ' · ' + ${@formato.data(d.dataDocumento)}">
+                            Bilanci e rendiconti · 30/04/2027</div>
+                    </div>
+                    <span th:if="${d.riservato()}" class="badge text-bg-warning" title="Solo il direttivo">
+                        <i class="bi bi-lock"></i> direttivo</span>
+                    <span th:if="${d.archiviato}" class="badge text-bg-secondary">archiviato</span>
+                </a>
+            </div>
+        </section>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

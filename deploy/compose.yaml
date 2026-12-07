@@ -50,6 +50,13 @@ services:
       PROLOCO_EMAIL_MITTENTE: ${PROLOCO_EMAIL_MITTENTE:-}
       # Indirizzo pubblico, per i link di invito e reset nelle email
       PROLOCO_EMAIL_URL_BASE: ${PROLOCO_EMAIL_URL_BASE:?manca PROLOCO_EMAIL_URL_BASE}
+      # Archivio dei documenti: bucket privato su Oracle Object Storage (API S3).
+      # Se mancano, l'app parte ma caricamento e download dei documenti danno errore.
+      ARCHIVIO_S3_ENDPOINT: ${ARCHIVIO_S3_ENDPOINT:-}
+      ARCHIVIO_S3_REGIONE: ${ARCHIVIO_S3_REGIONE:-}
+      ARCHIVIO_S3_BUCKET: ${ARCHIVIO_S3_BUCKET:-}
+      ARCHIVIO_S3_ACCESS_KEY: ${ARCHIVIO_S3_ACCESS_KEY:-}
+      ARCHIVIO_S3_SECRET_KEY: ${ARCHIVIO_S3_SECRET_KEY:-}
     ports:
       # Solo in locale: dall'esterno si arriva soltanto tramite Cloudflare Tunnel
       - "127.0.0.1:${PORTA_APP:?}:8080"

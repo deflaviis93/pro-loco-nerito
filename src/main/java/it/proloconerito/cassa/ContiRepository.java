@@ -12,16 +12,14 @@ public class ContiRepository {
 
     private static final String SELECT = """
             SELECT c.id, c.codice, c.nome, c.tipo, c.permesso, c.saldo_iniziale, c.data_saldo_iniziale,
-                   c.fondo_cassa, c.attivo, fn_saldo_conto(c.id) AS saldo,
-                   (EXISTS (SELECT 1 FROM movimenti m WHERE m.conto_da = c.id OR m.conto_a = c.id)
-                    OR EXISTS (SELECT 1 FROM chiusure_cassa ch WHERE ch.conto_id = c.id)) AS ha_registrazioni
+                   fn_saldo_conto(c.id) AS saldo,
+                   EXISTS (SELECT 1 FROM movimenti m WHERE m.conto_da = c.id OR m.conto_a = c.id) AS ha_registrazioni
             FROM conti c
             """;
 
-    /** Prima i conti fissi, nell'ordine in cui si usano: punto incontro, cassa, banca. */
+    /** Prima i conti fissi, nell'ordine in cui si usano: cassa, banca. */
     private static final String ORDINE = """
-             ORDER BY c.attivo DESC,
-                      CASE c.codice WHEN 'PUNTO_INCONTRO' THEN 1 WHEN 'CASSA' THEN 2 WHEN 'BANCA' THEN 3 ELSE 4 END,
+             ORDER BY CASE c.codice WHEN 'CASSA' THEN 1 WHEN 'BANCA' THEN 2 ELSE 3 END,
                       c.nome
             """;
 
@@ -43,18 +41,16 @@ public class ContiRepository {
         return jdbc.sql(SELECT + " WHERE c.codice = :codice").param("codice", codice).query(Conto.class).optional();
     }
 
-    /** Il fondo cassa si aggiorna solo sui conti che lo prevedono (il database protegge saldo e data). */
+    /** Il database protegge saldo iniziale e data dopo la prima registrazione. */
     public void aggiorna(long id, ContoForm form) {
         jdbc.sql("""
                 UPDATE conti
-                   SET nome = :nome, saldo_iniziale = :saldoIniziale, data_saldo_iniziale = :dataSaldoIniziale,
-                       fondo_cassa = CASE WHEN fondo_cassa IS NULL THEN NULL ELSE :fondoCassa END
+                   SET nome = :nome, saldo_iniziale = :saldoIniziale, data_saldo_iniziale = :dataSaldoIniziale
                  WHERE id = :id
                 """)
                 .param("nome", form.getNome())
                 .param("saldoIniziale", form.getSaldoIniziale())
                 .param("dataSaldoIniziale", form.getDataSaldoIniziale())
-                .param("fondoCassa", form.getFondoCassa())
                 .param("id", id)
                 .update();
     }

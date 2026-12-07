@@ -59,13 +59,11 @@ public class MovimentiRepository {
      * usato (doppio invio dello stesso form) non registra nulla: restituisce false.
      */
     public boolean inserisci(UUID clientUuid, LocalDate data, BigDecimal importo, Long contoDa, Long contoA,
-                             Long categoriaId, Long eventoId, Long voceId, String descrizione, Long chiusuraId,
-                             long utenteId) {
+                             Long categoriaId, Long eventoId, Long voceId, String descrizione, long utenteId) {
         return jdbc.sql("""
                 INSERT INTO movimenti (client_uuid, data, importo, conto_da, conto_a, categoria_id, evento_id,
-                                       voce_id, descrizione, chiusura_id, registrato_da)
-                VALUES (:uuid, :data, :importo, :contoDa, :contoA, :categoria, :evento, :voce, :descrizione,
-                        :chiusura, :utente)
+                                       voce_id, descrizione, registrato_da)
+                VALUES (:uuid, :data, :importo, :contoDa, :contoA, :categoria, :evento, :voce, :descrizione, :utente)
                 ON CONFLICT (client_uuid) DO NOTHING
                 """)
                 .param("uuid", clientUuid != null ? clientUuid : UUID.randomUUID())
@@ -77,7 +75,6 @@ public class MovimentiRepository {
                 .param("evento", eventoId)
                 .param("voce", voceId)
                 .param("descrizione", descrizione)
-                .param("chiusura", chiusuraId)
                 .param("utente", utenteId)
                 .update() == 1;
     }
@@ -107,6 +104,24 @@ public class MovimentiRepository {
                 .param("a", a)
                 .query(RigaMovimento.class)
                 .list();
+    }
+
+    /** Entrata senza evento; restituisce l'id (per esempio l'incasso del bar portato in cassa). */
+    public long inserisciEntrata(LocalDate data, BigDecimal importo, long contoA, long categoriaId,
+                                 String descrizione, long utenteId) {
+        return jdbc.sql("""
+                INSERT INTO movimenti (data, importo, conto_a, categoria_id, descrizione, registrato_da)
+                VALUES (:data, :importo, :contoA, :categoria, :descrizione, :utente)
+                RETURNING id
+                """)
+                .param("data", data)
+                .param("importo", importo)
+                .param("contoA", contoA)
+                .param("categoria", categoriaId)
+                .param("descrizione", descrizione)
+                .param("utente", utenteId)
+                .query(Long.class)
+                .single();
     }
 
     /** Saldo del conto a fine giornata della data indicata. */

@@ -5,23 +5,21 @@ import java.math.RoundingMode;
 import java.util.List;
 
 /**
- * La pagina principale della cassa: i conti attivi che l'utente vede, con il totale
- * e la quota di ciascuno, e quelli dismessi a parte.
+ * La pagina principale della cassa: i conti che l'utente vede, con il totale
+ * e la quota di ciascuno.
  *
- * @param completo l'utente vede tutti i conti attivi: il totale è quello della Pro Loco
+ * @param completo l'utente vede tutti i conti: il totale è quello della Pro Loco
  */
-public record RiepilogoConti(List<Conto> attivi, List<Conto> dismessi, BigDecimal totale, boolean completo) {
+public record RiepilogoConti(List<Conto> conti, BigDecimal totale, boolean completo) {
 
-    public static RiepilogoConti di(List<Conto> visibili, int attiviInTutto) {
-        List<Conto> attivi = visibili.stream().filter(Conto::attivo).toList();
-        List<Conto> dismessi = visibili.stream().filter(c -> !c.attivo()).toList();
-        BigDecimal totale = attivi.stream().map(Conto::saldo).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new RiepilogoConti(attivi, dismessi, totale, attivi.size() == attiviInTutto);
+    public static RiepilogoConti di(List<Conto> visibili, int contiInTutto) {
+        BigDecimal totale = visibili.stream().map(Conto::saldo).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new RiepilogoConti(visibili, totale, visibili.size() == contiInTutto);
     }
 
     /** La barra delle quote ha senso solo con saldi non negativi e un totale positivo. */
     public boolean conBarra() {
-        return totale.signum() > 0 && attivi.stream().allMatch(c -> c.saldo().signum() >= 0);
+        return totale.signum() > 0 && conti.stream().allMatch(c -> c.saldo().signum() >= 0);
     }
 
     /** Quota del conto sul totale, in percentuale (una cifra decimale). */

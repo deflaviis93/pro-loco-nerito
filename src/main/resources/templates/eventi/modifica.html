@@ -22,13 +22,6 @@
                 <div class="invalid-feedback" th:errors="*{nome}"></div>
             </div>
 
-            <div class="form-check mb-3">
-                <input class="form-check-input" type="checkbox" th:field="*{vincolato}">
-                <label class="form-check-label" for="vincolato1">Fondo vincolato</label>
-                <div class="form-text mt-0">Si porta avanti negli anni: quello che avanza resta all'evento
-                    e non è disponibile per altre spese.</div>
-            </div>
-
             <div class="row g-3 mb-3">
                 <div class="col-6">
                     <label for="dataInizio" class="form-label">Inizio</label>
@@ -40,7 +33,7 @@
                     <input type="date" class="form-control" th:field="*{dataFine}" th:errorclass="is-invalid">
                     <div class="invalid-feedback" th:errors="*{dataFine}"></div>
                 </div>
-                <div class="form-text mt-1">Facoltative: per un fondo che continua negli anni lasciale vuote.</div>
+                <div class="form-text mt-1">Facoltative.</div>
             </div>
 
             <div class="mb-3">

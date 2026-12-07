@@ -58,14 +58,14 @@ class EventiTest {
 
     private long cassaConStoria() {
         // Conto aperto un anno fa: si possono registrare movimenti dell'anno scorso
-        return prova.nuovoConto("Cassa eventi " + UUID.randomUUID(), PERMESSO_CASSA, "0", null,
+        return prova.nuovoConto("Cassa eventi " + UUID.randomUUID(), PERMESSO_CASSA, "0",
                 LocalDate.now().minusYears(1).withDayOfYear(1));
     }
 
     @Test
-    void ilFondoVincolatoSiPortaAvantiNegliAnniEHaIlBilancioPerVoce() {
+    void ilBilancioDiceQuantoSiEIncassatoESpesoInTuttoEPerVoce() {
         long cassa = cassaConStoria();
-        long natale = prova.nuovoEvento("Natale", true);
+        long natale = prova.nuovoEvento("Natale");
         long carretto = prova.nuovaVoce(natale, "Carretto bevande");
         long fuoco = prova.nuovaVoce(natale, "Fuoco");
         long utente = prova.idAmministratore();
@@ -73,48 +73,39 @@ class EventiTest {
         LocalDate annoScorso = LocalDate.now().minusYears(1).withMonth(12).withDayOfMonth(20);
         LocalDate oggi = LocalDate.now();
 
-        // L'anno scorso: raccolti 500, spesi 200 per il fuoco → avanzano 300
+        // Raccolti 500 senza voce, spesi 200 per il fuoco (anche in anni diversi: conta tutto)
         movimenti.registra(c, TipoMovimento.ENTRATA, conDestinazione(movimento(annoScorso, "500.00", raccolta(), null, null), "" + natale), utente);
         movimenti.registra(c, TipoMovimento.SPESA, conDestinazione(movimento(annoScorso, "200.00", speseEventi(), null, "Legna"), natale + "-" + fuoco), utente);
-        // Quest'anno: carretto incassa 250 e spende 180
+        // Il carretto incassa 250 e spende 180
         movimenti.registra(c, TipoMovimento.ENTRATA, conDestinazione(movimento(oggi, "250.00", categorie.idObbligatorio("Incasso bar"), null, null), natale + "-" + carretto), utente);
         movimenti.registra(c, TipoMovimento.SPESA, conDestinazione(movimento(oggi, "180.00", categorie.idObbligatorio("Acquisto bevande e snack"), null, null), natale + "-" + carretto), utente);
 
-        var b = servizio.bilancio(eventi.trova(natale).orElseThrow(), null);
-        assertThat(b.anno()).isEqualTo(oggi.getYear());
-        assertThat(b.riportato()).isEqualByComparingTo("300.00");
-        assertThat(b.entrate()).isEqualByComparingTo("250.00");
-        assertThat(b.uscite()).isEqualByComparingTo("180.00");
-        assertThat(b.saldoFine()).isEqualByComparingTo("370.00");
-        assertThat(b.disponibile()).isEqualByComparingTo("550.00");
-        assertThat(b.voci()).singleElement().satisfies(v -> {
-            assertThat(v.nome()).isEqualTo("Carretto bevande");
-            assertThat(v.risultato()).isEqualByComparingTo("70.00");
-        });
-        assertThat(b.precedente()).isEqualTo(oggi.getYear() - 1);
-
-        var scorso = servizio.bilancio(eventi.trova(natale).orElseThrow(), oggi.getYear() - 1);
-        assertThat(scorso.riportato()).isEqualByComparingTo("0");
-        assertThat(scorso.voci()).hasSize(2);  // fuoco e "senza voce"
-        assertThat(scorso.voci()).anyMatch(v -> v.voceId() == null && v.entrate().compareTo(new java.math.BigDecimal("500")) == 0);
-
-        // Il saldo positivo del fondo vincolato è tra i soldi vincolati
-        assertThat(eventi.vincolati()).isGreaterThanOrEqualTo(new java.math.BigDecimal("370.00"));
+        var b = servizio.bilancio(eventi.trova(natale).orElseThrow());
+        assertThat(b.entrate()).isEqualByComparingTo("750.00");
+        assertThat(b.uscite()).isEqualByComparingTo("380.00");
+        assertThat(b.risultato()).isEqualByComparingTo("370.00");
+        assertThat(b.voci()).hasSize(3);  // carretto, fuoco e "senza voce"
+        assertThat(b.voci()).anyMatch(v -> "Carretto bevande".equals(v.nome())
+                && v.risultato().compareTo(new java.math.BigDecimal("70.00")) == 0);
+        assertThat(b.voci()).anyMatch(v -> v.voceId() == null
+                && v.entrate().compareTo(new java.math.BigDecimal("500")) == 0);
+        assertThat(b.giorni()).hasSize(2);
+        assertThat(eventi.totali(natale).saldo()).isEqualByComparingTo("370.00");
     }
 
     @Test
     void destinazioniNonValideVengonoRifiutate() {
         var coppia = prova.nuovaCoppia("0");
         Conto cassa = prova.conto(coppia.cassa());
-        long natale = prova.nuovoEvento("Natale", true);
-        long altro = prova.nuovoEvento("Sagra", false);
+        long natale = prova.nuovoEvento("Natale");
+        long altro = prova.nuovoEvento("Sagra");
         long voceAltro = prova.nuovaVoce(altro, "Stand");
 
         assertThat(movimenti.controlla(cassa, TipoMovimento.SPESA,
                 conDestinazione(movimento(INIZIO.plusDays(1), "5.00", speseEventi(), null, null), natale + "-" + voceAltro)))
                 .anyMatch(p -> p.contains("non sono più disponibili"));
         assertThat(movimenti.controlla(cassa, TipoMovimento.GIROCONTO,
-                conDestinazione(movimento(INIZIO.plusDays(1), "5.00", null, coppia.puntoIncontro(), null), "" + natale)))
+                conDestinazione(movimento(INIZIO.plusDays(1), "5.00", null, coppia.altro(), null), "" + natale)))
                 .anyMatch(p -> p.contains("niente evento"));
         assertThat(movimenti.controlla(cassa, TipoMovimento.SPESA,
                 conDestinazione(movimento(INIZIO.plusDays(1), "5.00", speseEventi(), null, null), "boh")))
@@ -136,8 +127,8 @@ class EventiTest {
     @Test
     void laVoceDeveEssereDellEventoDelMovimento() {
         long cassa = prova.nuovaCoppia("100.00").cassa();
-        long natale = prova.nuovoEvento("Natale", true);
-        long sagra = prova.nuovoEvento("Sagra", false);
+        long natale = prova.nuovoEvento("Natale");
+        long sagra = prova.nuovoEvento("Sagra");
         long stand = prova.nuovaVoce(sagra, "Stand");
 
         assertThatThrownBy(() -> spesa(cassa, natale, stand)).isInstanceOf(DataAccessException.class);
@@ -148,13 +139,13 @@ class EventiTest {
     @Test
     void giroContiSenzaEventoEdEventiArchiviatiNonSiUsano() {
         var coppia = prova.nuovaCoppia("100.00");
-        long natale = prova.nuovoEvento("Natale", true);
+        long natale = prova.nuovoEvento("Natale");
 
         assertThatThrownBy(() -> jdbc.sql("""
                 INSERT INTO movimenti (data, importo, conto_da, conto_a, evento_id, registrato_da)
                 VALUES (:data, 10, :da, :a, :evento, :utente)
                 """)
-                .param("data", INIZIO.plusDays(1)).param("da", coppia.cassa()).param("a", coppia.puntoIncontro())
+                .param("data", INIZIO.plusDays(1)).param("da", coppia.cassa()).param("a", coppia.altro())
                 .param("evento", natale).param("utente", prova.idAmministratore()).update())
                 .isInstanceOf(DataAccessException.class);
 
@@ -167,8 +158,8 @@ class EventiTest {
     @Test
     void lEventoSiCorreggeMaNonSuGliStorni() {
         long cassa = prova.nuovaCoppia("100.00").cassa();
-        long natale = prova.nuovoEvento("Natale", true);
-        long sagra = prova.nuovoEvento("Sagra", false);
+        long natale = prova.nuovoEvento("Natale");
+        long sagra = prova.nuovoEvento("Sagra");
         long id = spesa(cassa, natale, null);
 
         // Correzione dell'evento: permessa all'utente dell'app

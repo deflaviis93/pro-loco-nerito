@@ -9,8 +9,8 @@ import it.proloconerito.sicurezza.UtenteAutenticato;
 
 /**
  * Chi può fare cosa su un conto. Ogni conto ha il suo permesso (colonna
- * conti.permesso): chi lo ha registra entrate, spese, giroconti in uscita e
- * conteggi, e ne cambia le impostazioni. CASSA_LETTURA consulta tutti i conti.
+ * conti.permesso): chi lo ha registra entrate, spese e giroconti in uscita,
+ * e ne cambia le impostazioni. CASSA_LETTURA consulta tutti i conti.
  */
 @Component
 public class AccessoConti {
@@ -28,7 +28,7 @@ public class AccessoConti {
     }
 
     public boolean puoGestire(Conto conto, UtenteAutenticato utente) {
-        return conto.attivo() && ha(utente, conto.permesso());
+        return ha(utente, conto.permesso());
     }
 
     /** Il conto, se l'utente lo può vedere; altrimenti 404 o 403. */

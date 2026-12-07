@@ -64,10 +64,12 @@
                 <li class="nav-item">
                     <a class="nav-link" th:href="@{/}"><i class="bi bi-house me-2"></i>Home</a>
                 </li>
-                <!-- Chi gestisce un solo conto (es. il punto incontro) arriva dritto a quel conto -->
-                <li class="nav-item"
-                    sec:authorize="hasAnyAuthority('CASSA_LETTURA', 'CONTO_CASSA', 'CONTO_BANCA', 'CONTO_PUNTO_INCONTRO')">
+                <!-- Chi gestisce un solo conto arriva dritto a quel conto -->
+                <li class="nav-item" sec:authorize="hasAnyAuthority('CASSA_LETTURA', 'CONTO_CASSA', 'CONTO_BANCA')">
                     <a class="nav-link" th:href="@{/cassa/conti}"><i class="bi bi-wallet2 me-2"></i>Conti</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasAnyAuthority('CASSA_LETTURA', 'PUNTO_INCONTRO')">
+                    <a class="nav-link" th:href="@{/punto-incontro}"><i class="bi bi-shop me-2"></i>Punto incontro</a>
                 </li>
                 <li class="nav-item" sec:authorize="hasAnyAuthority('CASSA_LETTURA', 'EVENTI_GESTIONE')">
                     <a class="nav-link" th:href="@{/eventi}"><i class="bi bi-calendar-event me-2"></i>Eventi</a>
@@ -103,16 +105,15 @@
     <div class="flex-grow-1 text-truncate">
         <div class="text-truncate titolo" th:text="${m.titolo()}">Incasso bar</div>
         <div class="small text-body-secondary text-truncate" th:if="${m.sottotitolo()}" th:text="${m.sottotitolo()}">
-            Conteggio di chiusura</div>
+            Materiale di consumo</div>
     </div>
     <span class="fw-semibold text-nowrap importo"
           th:classappend="${m.giroconto} ? 'importo-giroconto' : (${m.entrata()} ? 'importo-entrata' : 'importo-uscita')"
           th:text="${@formato.euroConSegno(m.importo)}">+226,60 €</span>
 </li>
 
-<!-- Tipo e periodo di un evento -->
+<!-- Periodo di un evento -->
 <div th:fragment="periodo-evento(e)" class="small text-body-secondary mb-2">
-    <span th:if="${e.vincolato}" class="badge text-bg-primary-subtle text-primary-emphasis">Fondo vincolato</span>
     <span th:if="${e.dataInizio != null and e.dataFine != null}"
           th:text="${@formato.data(e.dataInizio)} + ' – ' + ${@formato.data(e.dataFine)}">01/12/2026 – 06/01/2027</span>
     <span th:if="${e.dataInizio != null and e.dataFine == null}" th:text="'dal ' + ${@formato.data(e.dataInizio)}">dal 01/12/2026</span>

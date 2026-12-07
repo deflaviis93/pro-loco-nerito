@@ -40,7 +40,7 @@ class EstrattoMeseTest {
         assertThat(e.giorni()).extracting(EstrattoMese.Giorno::data)
                 .containsExactly(LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 4));
         var quattro = e.giorni().get(1);
-        assertThat(quattro.risultato()).isEqualByComparingTo("226.60");
+        assertThat(quattro.entrate()).isEqualByComparingTo("226.60");
         assertThat(quattro.giroconti()).isEqualByComparingTo("-195.00");
         assertThat(quattro.saldoFine()).isEqualByComparingTo("81.60");
         // Nel giorno, dal movimento più recente

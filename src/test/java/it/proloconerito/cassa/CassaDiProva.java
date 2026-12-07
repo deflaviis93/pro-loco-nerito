@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  * (lo impedisce il database), quindi ogni test usa conti nuovi con nomi unici,
  * inseriti direttamente nel database (l'app non crea conti).
  *
- * I conti di prova hanno permessi di prova: così i tre conti fissi restano gli
+ * I conti di prova hanno permessi di prova: così i conti fissi restano gli
  * unici con i permessi CONTO_* e non vengono toccati dai test.
  */
 @Component
@@ -22,7 +22,7 @@ class CassaDiProva {
     static final LocalDate INIZIO = LocalDate.now().minusDays(30);
 
     /** Permessi dei conti di prova. */
-    static final String PERMESSO_BAR = "PROVA_BAR";
+    static final String PERMESSO_ALTRO = "PROVA_ALTRO";
     static final String PERMESSO_CASSA = "PROVA_CASSA";
 
     private final ContiRepository conti;
@@ -33,46 +33,42 @@ class CassaDiProva {
         this.jdbc = jdbc;
     }
 
-    record Coppia(long puntoIncontro, long cassa) {
+    record Coppia(long cassa, long altro) {
     }
 
-    /** Un bar con conteggio di chiusura (fondo 40, saldo iniziale dato) e una cassa dove versare. */
+    /** Una cassa con il saldo iniziale dato e un altro conto vuoto, dove fare giroconti. */
     Coppia nuovaCoppia(String saldoIniziale) {
         String suffisso = UUID.randomUUID().toString().substring(0, 8);
-        long cassa = nuovoConto("Cassa di prova " + suffisso, PERMESSO_CASSA, "0", null);
-        long bar = nuovoConto("Bar di prova " + suffisso, PERMESSO_BAR, saldoIniziale, "40.00");
-        return new Coppia(bar, cassa);
+        long cassa = nuovoConto("Cassa di prova " + suffisso, PERMESSO_CASSA, saldoIniziale);
+        long altro = nuovoConto("Altro conto di prova " + suffisso, PERMESSO_ALTRO, "0");
+        return new Coppia(cassa, altro);
     }
 
-    long nuovoConto(String nome, String permesso, String saldoIniziale, String fondoCassa) {
-        return nuovoConto(nome, permesso, saldoIniziale, fondoCassa, INIZIO);
+    long nuovoConto(String nome, String permesso, String saldoIniziale) {
+        return nuovoConto(nome, permesso, saldoIniziale, INIZIO);
     }
 
-    long nuovoConto(String nome, String permesso, String saldoIniziale, String fondoCassa, LocalDate dataSaldo) {
+    long nuovoConto(String nome, String permesso, String saldoIniziale, LocalDate dataSaldo) {
         jdbc.sql("INSERT INTO permessi (codice, descrizione) VALUES (:p, 'Permesso di prova') ON CONFLICT DO NOTHING")
                 .param("p", permesso)
                 .update();
         return jdbc.sql("""
-                INSERT INTO conti (nome, tipo, permesso, saldo_iniziale, data_saldo_iniziale, fondo_cassa)
-                VALUES (:nome, 'CONTANTI', :permesso, :saldo, :data, :fondo)
+                INSERT INTO conti (nome, tipo, permesso, saldo_iniziale, data_saldo_iniziale)
+                VALUES (:nome, 'CONTANTI', :permesso, :saldo, :data)
                 RETURNING id
                 """)
                 .param("nome", nome)
                 .param("permesso", permesso)
                 .param("saldo", new BigDecimal(saldoIniziale))
                 .param("data", dataSaldo)
-                .param("fondo", fondoCassa == null ? null : new BigDecimal(fondoCassa))
                 .query(Long.class)
                 .single();
     }
 
     /** Un evento con nome unico; restituisce l'id. */
-    long nuovoEvento(String nome, boolean vincolato) {
-        var form = new EventoForm();
-        form.setNome(nome + " " + UUID.randomUUID().toString().substring(0, 8));
-        form.setVincolato(vincolato);
-        return jdbc.sql("INSERT INTO eventi (nome, vincolato) VALUES (:n, :v) RETURNING id")
-                .param("n", form.getNome()).param("v", vincolato).query(Long.class).single();
+    long nuovoEvento(String nome) {
+        return jdbc.sql("INSERT INTO eventi (nome) VALUES (:n) RETURNING id")
+                .param("n", nome + " " + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
     }
 
     long nuovaVoce(long eventoId, String nome) {
@@ -90,15 +86,6 @@ class CassaDiProva {
 
     long idAmministratore() {
         return jdbc.sql("SELECT id FROM utenti WHERE username = 'Admin-Test'").query(Long.class).single();
-    }
-
-    static DatiConteggio conteggio(LocalDate data, String banconote, String monete) {
-        var dati = new DatiConteggio();
-        dati.setClientUuid(UUID.randomUUID());
-        dati.setData(data);
-        dati.setBanconote(new BigDecimal(banconote));
-        dati.setMonete(new BigDecimal(monete));
-        return dati;
     }
 
     static MovimentoForm movimento(LocalDate data, String importo, Long categoriaId, Long contoA, String descrizione) {

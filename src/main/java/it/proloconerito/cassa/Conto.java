@@ -5,8 +5,9 @@ import java.time.LocalDate;
 
 /**
  * Un conto con il suo saldo attuale (dalla funzione fn_saldo_conto del database).
- * I conti sono tre, fissi (vedi V3__conti_fissi.sql): {@code codice} li distingue
- * ed è null solo per i conti dismessi. Chi ha il {@code permesso} gestisce il conto.
+ * I conti sono due, fissi (vedi V3, V5 e V6): {@code codice} li distingue (è null solo
+ * per i conti inventati dei test). Chi ha il {@code permesso} gestisce il conto.
+ * Il punto incontro non è un conto: è nel package {@code puntoincontro}.
  */
 public record Conto(
         long id,
@@ -16,27 +17,14 @@ public record Conto(
         String permesso,
         BigDecimal saldoIniziale,
         LocalDate dataSaldoIniziale,
-        BigDecimal fondoCassa,
-        boolean attivo,
         BigDecimal saldo,
         boolean haRegistrazioni) {
 
     public static final String CASSA = "CASSA";
     public static final String BANCA = "BANCA";
-    public static final String PUNTO_INCONTRO = "PUNTO_INCONTRO";
-
-    /** Contanti da contare a fine serata (il punto incontro): ha un fondo cassa. */
-    public boolean conConteggio() {
-        return fondoCassa != null;
-    }
-
-    /** Entrate e spese a mano: non nei conti con conteggio, dove le scrive il conteggio. */
-    public boolean ammette(TipoMovimento tipo) {
-        return tipo == TipoMovimento.GIROCONTO || !conConteggio();
-    }
 
     /**
-     * Colore del conto nei grafici (1, 2, 3; 0 per i conti dismessi): segue il conto,
+     * Colore del conto nei grafici (2, 3; 0 per i conti dei test): segue il conto,
      * non la sua posizione, così non cambia se cambiano i saldi.
      */
     public int serie() {
@@ -44,7 +32,6 @@ public record Conto(
             return 0;
         }
         return switch (codice) {
-            case PUNTO_INCONTRO -> 1;
             case CASSA -> 2;
             case BANCA -> 3;
             default -> 0;
@@ -53,9 +40,6 @@ public record Conto(
 
     /** Icona Bootstrap del conto. */
     public String icona() {
-        if (conConteggio()) {
-            return "bi-shop";
-        }
         return contanti() ? "bi-cash-stack" : "bi-bank";
     }
 

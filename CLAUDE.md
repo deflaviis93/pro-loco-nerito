@@ -194,8 +194,10 @@ cambia chi gestisce i soci.
 
 ## UI
 
-- Mobile first, menu laterale (offcanvas Bootstrap `offcanvas-lg`: drawer su telefono,
-  barra fissa da tablet/PC), pulsante "+" contestuale in basso a destra.
+- Mobile first, menu laterale (offcanvas Bootstrap `offcanvas-lg`: drawer da destra su telefono,
+  barra fissa a sinistra da tablet/PC), pulsante "+" contestuale in basso a destra.
+  Gesti sul telefono (`js/app.js`): swipe a sinistra dalla metà destra apre il menu, a destra lo
+  chiude o, dalla metà sinistra, torna indietro (non con un modulo compilato a metà).
 - Tema (`static/css/tema.css`, sopra Bootstrap) dal sito della Pro Loco: blu `#2f55a8`, giallo,
   verde, rosso del logo, sfondo carta `#fbf8f2`, notte blu in modalità scura, striscia a quattro
   colori in cima, pulsanti a pillola, font Fraunces (titoli) e Plus Jakarta Sans (testo) ospitati

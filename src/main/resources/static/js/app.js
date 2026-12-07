@@ -32,9 +32,12 @@ document.addEventListener('submit', (evento) => {
     }
 });
 
-// Menu laterale sul telefono: si apre trascinando il dito verso sinistra (dalla metà destra
-// dello schermo) e si chiude trascinandolo verso destra. Solo gesti decisi e orizzontali,
-// e mai dentro campi o elementi che scorrono in orizzontale.
+// Gesti sul telefono (solo gesti decisi e orizzontali, mai dentro campi o elementi che
+// scorrono in orizzontale; non serve partire dal bordo, che su Android è del sistema):
+//  - verso sinistra, partendo dalla metà destra dello schermo: apre il menu;
+//  - verso destra col menu aperto: lo chiude;
+//  - verso destra, partendo dalla metà sinistra: torna alla pagina precedente
+//    (non se c'è un modulo compilato a metà, per non perdere quello che si è scritto).
 (() => {
     const menu = document.getElementById('menuLaterale');
     if (!menu || !window.bootstrap) {
@@ -43,7 +46,15 @@ document.addEventListener('submit', (evento) => {
     const telefono = matchMedia('(max-width: 991.98px)');
     const DISTANZA_MINIMA = 70;
     const DURATA_MASSIMA = 600;
+    const BORDO_DEL_SISTEMA = 24;
     let inizio = null;
+    let moduloModificato = false;
+
+    document.addEventListener('input', (evento) => {
+        if (evento.target.closest('form')) {
+            moduloModificato = true;
+        }
+    });
 
     const scorreInOrizzontale = (elemento) => {
         for (let e = elemento; e && e !== document.body; e = e.parentElement) {
@@ -52,6 +63,18 @@ document.addEventListener('submit', (evento) => {
             }
         }
         return false;
+    };
+
+    // C'è una pagina precedente di questa app? (Navigation API dove c'è, altrimenti il referrer)
+    const puoTornareIndietro = () => {
+        if (window.navigation && 'canGoBack' in window.navigation) {
+            return window.navigation.canGoBack;
+        }
+        try {
+            return document.referrer !== '' && new URL(document.referrer).origin === location.origin;
+        } catch {
+            return false;
+        }
     };
 
     document.addEventListener('touchstart', (evento) => {
@@ -64,11 +87,17 @@ document.addEventListener('submit', (evento) => {
         if (bersaglio.closest('input, textarea, select, [contenteditable]') || scorreInOrizzontale(bersaglio)) {
             return;
         }
-        const aperto = menu.classList.contains('show');
-        if (!aperto && tocco.clientX < window.innerWidth / 2) {
+        // Dal bordo sinistro decide il sistema (indietro di iOS e Android): niente doppio indietro
+        if (tocco.clientX < BORDO_DEL_SISTEMA) {
             return;
         }
-        inizio = { x: tocco.clientX, y: tocco.clientY, tempo: Date.now(), aperto };
+        inizio = {
+            x: tocco.clientX,
+            y: tocco.clientY,
+            tempo: Date.now(),
+            aperto: menu.classList.contains('show'),
+            aDestra: tocco.clientX >= window.innerWidth / 2,
+        };
     }, { passive: true });
 
     document.addEventListener('touchend', (evento) => {
@@ -80,14 +109,20 @@ document.addEventListener('submit', (evento) => {
         const dy = tocco.clientY - inizio.y;
         const deciso = Math.abs(dx) >= DISTANZA_MINIMA && Math.abs(dy) < Math.abs(dx) / 2
             && Date.now() - inizio.tempo <= DURATA_MASSIMA;
-        if (deciso) {
-            const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(menu);
-            if (!inizio.aperto && dx < 0) {
-                offcanvas.show();
-            } else if (inizio.aperto && dx > 0) {
+        const { aperto, aDestra } = inizio;
+        inizio = null;
+        if (!deciso) {
+            return;
+        }
+        const offcanvas = bootstrap.Offcanvas.getOrCreateInstance(menu);
+        if (aperto) {
+            if (dx > 0) {
                 offcanvas.hide();
             }
+        } else if (dx < 0 && aDestra) {
+            offcanvas.show();
+        } else if (dx > 0 && !aDestra && !moduloModificato && puoTornareIndietro()) {
+            history.back();
         }
-        inizio = null;
     }, { passive: true });
 })();

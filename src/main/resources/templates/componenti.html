@@ -121,9 +121,14 @@
     Salvato.
 </div>
 
-<!-- Una riga di movimento: pallino colorato, titolo, categoria o descrizione, importo con segno -->
-<li th:fragment="movimento(m)" class="d-flex align-items-center gap-2 py-2 movimento"
+<!-- Una riga di movimento: pallino colorato, titolo, categoria o descrizione, importo con segno.
+     collegamento: la riga apre la pagina del movimento (giustificativi). Graffetta se ha un
+     giustificativo, scontrino in rosso se è una spesa ancora senza. -->
+<li th:fragment="movimento(m, collegamento)" class="movimento"
     th:classappend="${m.stornato} ? 'stornato'">
+    <a th:remove="${collegamento} ? none : tag" th:href="@{/cassa/movimenti/{id}(id=${m.id})}"
+       class="d-flex align-items-center gap-2 py-2 text-reset text-decoration-none">
+    <div th:remove="${collegamento} ? tag : none" class="d-flex align-items-center gap-2 py-2">
     <span class="pallino" th:classappend="${m.giroconto} ? 'pallino-giroconto' : (${m.entrata()} ? 'pallino-entrata' : 'pallino-uscita')">
         <i class="bi" th:classappend="${m.giroconto} ? 'bi-arrow-left-right' : (${m.entrata()} ? 'bi-arrow-down-left' : 'bi-arrow-up-right')"></i>
     </span>
@@ -132,10 +137,31 @@
         <div class="small text-body-secondary text-truncate" th:if="${m.sottotitolo()}" th:text="${m.sottotitolo()}">
             Materiale di consumo</div>
     </div>
+    <i th:if="${m.giustificativi > 0}" class="bi bi-paperclip text-body-secondary" title="Con giustificativo"
+       aria-label="Con giustificativo"></i>
+    <i th:if="${m.daCompletare}" class="bi bi-receipt text-danger" title="Senza giustificativo"
+       aria-label="Senza giustificativo"></i>
     <span class="fw-semibold text-nowrap importo"
           th:classappend="${m.giroconto} ? 'importo-giroconto' : (${m.entrata()} ? 'importo-entrata' : 'importo-uscita')"
           th:text="${@formato.euroConSegno(m.importo)}">+226,60 €</span>
+    </div>
+    </a>
 </li>
+
+<!-- Scelta delle pagine di un giustificativo (foto o PDF). Le foto si comprimono nel telefono
+     prima dell'invio (app.js, data-giustificativo); sotto, le anteprime con la x per togliere. -->
+<th:block th:fragment="scelta-giustificativo(dimensioneMassima, pagineMassime)">
+    <label class="btn btn-outline-secondary w-100" for="file">
+        <i class="bi bi-camera me-1"></i>Aggiungi scontrino o fattura
+    </label>
+    <input type="file" class="visually-hidden" id="file" name="file" multiple
+           accept="image/*,application/pdf"
+           th:attr="data-giustificativo='',data-dimensione-massima=${dimensioneMassima},data-pagine-massime=${pagineMassime}">
+    <div class="form-text">Facoltativo. Foto o PDF; più pagine se il documento è lungo.
+        Le foto vengono ridotte prima dell'invio.</div>
+    <div class="anteprime mt-2" data-anteprime-di="file" aria-live="polite"></div>
+    <div class="small text-danger mt-1" data-errore-di="file" role="alert"></div>
+</th:block>
 
 <!-- Periodo di un evento -->
 <div th:fragment="periodo-evento(e)" class="small text-body-secondary mb-2">

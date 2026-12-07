@@ -162,7 +162,8 @@ public class EventiRepository {
                        cat.nome AS categoria, m.descrizione,
                        NULL AS altro_conto,
                        concat_ws(' · ', v.nome, c.nome) AS contesto,
-                       m.storno_di IS NOT NULL OR EXISTS (SELECT 1 FROM movimenti s WHERE s.storno_di = m.id) AS stornato
+                       m.storno_di IS NOT NULL OR EXISTS (SELECT 1 FROM movimenti s WHERE s.storno_di = m.id) AS stornato,
+                """ + MovimentiRepository.COLONNE_GIUSTIFICATIVI + """
                 FROM movimenti m
                 JOIN conti c ON c.id = COALESCE(m.conto_a, m.conto_da)
                 LEFT JOIN categorie cat ON cat.id = m.categoria_id

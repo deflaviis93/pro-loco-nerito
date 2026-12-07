@@ -114,10 +114,17 @@ di GitHub (impostata in `git config --local user.email`).
   prima. Il `versato` entra nella Cassa come entrata "Incasso bar" (`serate.movimento_id`): è
   l'unico collegamento con la cassa. Immutabili tranne la nota. La tabella ammette più cassetti
   solo per isolare i test.
-- **giustificativi** + **giustificativi_file**: scontrini/fatture/ricevute (più pagine),
-  `numero_prog` da scrivere a penna sulla carta. Foto compresse nel browser,
-  salvate nell'archivio (`archivio/ArchivioFile`, come i documenti).
-  `movimenti.motivo_senza_documento` per le spese senza scontrino.
+- **giustificativi** + **giustificativi_file** (V10, package `cassa`): scontrini/fatture/ricevute
+  di entrate e spese (non giroconti né storni, lo controlla un trigger), **facoltativi**: con la
+  spesa (stesso modulo, una transazione) o dopo, dalla pagina del movimento `/cassa/movimenti/{id}`.
+  Più pagine (max 10, 20 MB l'una), `numero_prog` da scrivere a penna sull'originale. Foto ridotte
+  nel browser (`app.js`: lato lungo 2000 px, JPEG 0,8, EXIF e GPS tolti), PDF com'è; tipo
+  riconosciuto dai primi byte (`archivio/FileRicevuto`, usato anche dai documenti). File
+  nell'archivio (`giustificativi/<uuid>`). Non si cancellano: si annullano (`annullato_il`).
+  `movimenti.motivo_senza_documento` per le spese senza documento. Vista `v_uscite_da_completare`:
+  spese senza giustificativo né motivo (non stornate), avviso sul conto e
+  `/cassa/conti/{id}/da-completare`. Vedono con la lettura del conto, aggiungono/annullano con il
+  permesso del conto da cui si registra.
 - **utenti**, **ruoli**, **permessi**, **ruoli_permessi**, **utenti_ruoli** (V1). Il primo
   amministratore lo crea l'app al primo avvio dalle variabili `PROLOCO_ADMIN_*` (solo se
   `utenti` è vuota): niente dati personali nelle migrazioni. Login con username o email.
@@ -146,7 +153,7 @@ di GitHub (impostata in `git config --local user.email`).
   (le immagini MinIO non sono più pubbliche).
 - Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
 - Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
-  conti, movimenti, cassetti, serate e documenti). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
+  conti, movimenti, cassetti, serate, documenti e giustificativi). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
 
 ## Regole di dominio
 

@@ -153,3 +153,21 @@
         padding-bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
     }
 }
+
+/* Righe di movimento che aprono la pagina del movimento */
+.movimento > a { border-radius: var(--bs-border-radius); margin-inline: -0.5rem; padding-inline: 0.5rem; }
+.movimento > a:hover, .movimento > a:focus-visible { background: var(--bs-tertiary-bg); }
+
+/* Anteprime delle pagine di un giustificativo */
+.anteprime { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.anteprima { position: relative; width: 6rem; }
+.anteprima img, .anteprima .pdf {
+    width: 6rem; height: 6rem; object-fit: cover; border-radius: var(--bs-border-radius);
+    border: 1px solid var(--bs-border-color); background: var(--bs-tertiary-bg);
+}
+.anteprima .pdf { display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+.anteprima .togli {
+    position: absolute; top: -0.4rem; right: -0.4rem; width: 1.6rem; height: 1.6rem; padding: 0;
+    border-radius: 50%; line-height: 1;
+}
+.anteprima .didascalia { font-size: 0.75rem; color: var(--bs-secondary-color); text-align: center; }

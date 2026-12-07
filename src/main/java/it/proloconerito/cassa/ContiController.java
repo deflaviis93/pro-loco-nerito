@@ -74,6 +74,7 @@ public class ContiController {
         model.addAttribute("conto", conto);
         model.addAttribute("puoGestire", accesso.puoGestire(conto, utente));
         model.addAttribute("estratto", estratto(conto, mese));
+        model.addAttribute("daCompletare", movimenti.quantiDaCompletare(id));
         return "cassa/conto";
     }
 

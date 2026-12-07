@@ -35,7 +35,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import it.proloconerito.archivio.ArchivioFile;
 import it.proloconerito.archivio.ArchivioNonDisponibile;
 import it.proloconerito.documenti.DocumentiRepository.Filtro;
-import it.proloconerito.documenti.DocumentiService.FileNonValido;
+import it.proloconerito.archivio.FileRicevuto;
 import it.proloconerito.sicurezza.UtenteAutenticato;
 import it.proloconerito.web.ErroriDatabase;
 
@@ -139,7 +139,7 @@ public class DocumentiController {
         long id;
         try {
             id = service.carica(form, file, utente.getId());
-        } catch (FileNonValido e) {
+        } catch (FileRicevuto.NonValido e) {
             model.addAttribute("erroreFile", e.getMessage());
             return mostraForm(model, form, null);
         } catch (ArchivioNonDisponibile e) {

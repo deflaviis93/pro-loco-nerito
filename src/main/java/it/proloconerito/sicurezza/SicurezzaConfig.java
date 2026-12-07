@@ -39,7 +39,11 @@ public class SicurezzaConfig {
             .authorizeHttpRequests(richieste -> richieste.anyRequest().permitAll())
             .requestCache(cache -> cache.disable())
             .securityContext(contesto -> contesto.disable())
-            .sessionManagement(sessione -> sessione.disable());
+            .sessionManagement(sessione -> sessione.disable())
+            // Spring Security vieterebbe la cache (no-store) anche ai file statici: a ogni pagina
+            // il telefono riscaricherebbe CSS e font e l'aspetto cambierebbe dopo un attimo.
+            // La durata la decide spring.web.resources.cache (URL con l'impronta del contenuto).
+            .headers(intestazioni -> intestazioni.cacheControl(cache -> cache.disable()));
         return http.build();
     }
 

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head(${s.nomeCompleto()})}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="@{/soci}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Soci</a>
+        <div class="d-flex align-items-center justify-content-between mt-2 mb-1">
+            <h1 class="h4 mb-0" th:text="${s.nome} + ' ' + ${s.cognome}">Mario Rossi</h1>
+            <a th:if="${puoScrivere}" th:href="@{/soci/{id}/modifica(id=${s.id})}"
+               class="btn btn-link text-body-secondary" aria-label="Modifica" title="Modifica">
+                <i class="bi bi-pencil fs-5"></i></a>
+        </div>
+        <div class="mb-3">
+            <span th:unless="${s.socio()}" class="badge text-bg-light">non socio</span>
+            <span th:if="${s.cessato}" class="badge text-bg-secondary">cessato</span>
+        </div>
+        <div th:replace="~{componenti :: messaggi}"></div>
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <dl class="row small mb-4">
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Email</dt>
+            <dd class="col-7 col-sm-8" th:text="${s.email} ?: '—'">mario@example.org</dd>
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Telefono</dt>
+            <dd class="col-7 col-sm-8">
+                <a th:if="${s.telefono}" th:href="'tel:' + ${#strings.replace(s.telefono, ' ', '')}" th:text="${s.telefono}">333 1234567</a>
+                <span th:unless="${s.telefono}">—</span>
+            </dd>
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Codice fiscale</dt>
+            <dd class="col-7 col-sm-8 font-monospace" th:text="${s.codiceFiscale} ?: '—'">RSSMRA85T10A562S</dd>
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Nascita</dt>
+            <dd class="col-7 col-sm-8"
+                th:text="${s.dataNascita == null and s.luogoNascita == null} ? '—' : (${@formato.data(s.dataNascita)} + (${s.luogoNascita} ? ' a ' + ${s.luogoNascita} : ''))">
+                10/12/1985 a Roma</dd>
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Residenza</dt>
+            <dd class="col-7 col-sm-8" th:text="${s.residenza()} ?: '—'">Via Roma 1, 00100 Roma (RM)</dd>
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Ammissione</dt>
+            <dd class="col-7 col-sm-8" th:text="${s.dataAmmissione} ? ${@formato.data(s.dataAmmissione)} : '—'">01/01/2027</dd>
+            <th:block th:if="${s.dataCessazione}">
+                <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Cessazione</dt>
+                <dd class="col-7 col-sm-8" th:text="${@formato.data(s.dataCessazione)}">31/12/2027</dd>
+            </th:block>
+            <th:block th:if="${s.note}">
+                <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Note</dt>
+                <dd class="col-7 col-sm-8" style="white-space: pre-line" th:text="${s.note}">Note</dd>
+            </th:block>
+        </dl>
+
+        <!-- Accesso all'app -->
+        <section class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h6 mb-0">Accesso all'app</h2>
+                    <span class="badge" th:classappend="${s.statoAccesso().classe}"
+                          th:text="${s.statoAccesso().etichetta}">Accesso attivo</span>
+                </div>
+                <p class="small text-body-secondary mb-2">
+                    Ruoli: <span th:text="${s.ruoli} ?: 'nessuno'">SOCIO</span>
+                    <span th:if="${s.username}"> · nome utente <span th:text="${s.username}">admin</span></span>
+                </p>
+                <p class="small text-body-secondary mb-2" th:if="${s.statoAccesso().name() == 'INVITATO'}">
+                    Ha ricevuto l'invito ma non ha ancora scelto la password.</p>
+                <p class="small text-body-secondary mb-2" th:if="${s.email == null and !s.haPassword}">
+                    Per invitarlo serve l'email.</p>
+
+                <div class="d-flex flex-wrap gap-2" th:if="${puoGestireAccesso}">
+                    <form method="post" th:action="@{/soci/{id}/invito(id=${s.id})}" th:if="${s.invitabile()}">
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="bi bi-envelope me-1"></i><span
+                                th:text="${s.invitoInCorso} ? 'Rimanda l\'invito' : 'Invita all\'app'">Invita all'app</span></button>
+                    </form>
+                    <form method="post" th:action="@{/soci/{id}/accesso(id=${s.id})}"
+                          th:if="${s.attivo and (s.haPassword or s.invitoInCorso)}">
+                        <input type="hidden" name="attivo" value="false">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Disabilita l'accesso</button>
+                    </form>
+                    <form method="post" th:action="@{/soci/{id}/accesso(id=${s.id})}" th:unless="${s.attivo}">
+                        <input type="hidden" name="attivo" value="true">
+                        <button type="submit" class="btn btn-outline-primary btn-sm">Riabilita l'accesso</button>
+                    </form>
+                </div>
+                <p class="small text-body-secondary mb-0" th:if="${!puoGestireAccesso and s.protetto}">
+                    Ha un ruolo nel direttivo: email e accesso li gestisce l'amministratore.</p>
+                <a th:if="${puoAssegnareRuoli}" th:href="@{/utenti/{id}/ruoli(id=${s.id})}"
+                   class="btn btn-link btn-sm px-0 mt-2"><i class="bi bi-shield-lock me-1"></i>Ruoli</a>
+            </div>
+        </section>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

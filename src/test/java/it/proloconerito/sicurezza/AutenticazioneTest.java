@@ -61,8 +61,18 @@ class AutenticazioneTest {
                 .andExpect(authenticated().withAuthentication(auth -> assertThat(auth.getAuthorities())
                         .extracting(GrantedAuthority::getAuthority)
                         // ADMIN + TESORIERE
-                        .contains("UTENTI_GESTIONE", "CASSA_LETTURA", "CONTO_CASSA", "CONTO_BANCA", "PUNTO_INCONTRO")
-                        .doesNotContain("SOCI_SCRITTURA", "VERBALI_SCRITTURA", "CASSA_SCRITTURA", "CASSA_SERALE")));
+                        .contains("UTENTI_GESTIONE", "CASSA_LETTURA", "CONTO_CASSA", "CONTO_BANCA", "PUNTO_INCONTRO",
+                                  "SOCI_LETTURA", "SOCI_SCRITTURA")
+                        .doesNotContain("VERBALI_SCRITTURA", "CASSA_SCRITTURA", "CASSA_SERALE")));
+    }
+
+    @Test
+    void ilPrincipalPortaIRuoliDaMostrareNelMenu() throws Exception {
+        mvc.perform(formLogin().user("Admin-Test").password(PASSWORD))
+                .andExpect(authenticated().withAuthentication(auth -> assertThat(
+                        ((UtenteAutenticato) auth.getPrincipal()).getRuoliLeggibili())
+                        .isEqualTo("Tesoriere · Amministratore")));
+        assertThat(UtenteAutenticato.leggibile("CASSA_SERALE")).isEqualTo("Cassa serale");
     }
 
     @Test
@@ -96,8 +106,10 @@ class AutenticazioneTest {
     void lAmministratoreVieneCreatoUnaVoltaSola() throws Exception {
         amministratoreIniziale.run(null);
 
-        long utenti = jdbc.sql("SELECT count(*) FROM utenti").query(Long.class).single();
-        assertThat(utenti).isEqualTo(1);
+        // Gli altri test aggiungono soci: si conta solo l'amministratore
+        long amministratori = jdbc.sql("SELECT count(*) FROM utenti WHERE lower(username) = 'admin-test'")
+                .query(Long.class).single();
+        assertThat(amministratori).isEqualTo(1);
     }
 
     @Test

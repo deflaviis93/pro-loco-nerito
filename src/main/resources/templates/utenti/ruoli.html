@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Ruoli')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="@{/soci/{id}(id=${utente.id})}" class="small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> <span th:text="${utente.cognome} + ' ' + ${utente.nome}">Rossi Mario</span></a>
+        <h1 class="h4 mt-2 mb-1">Ruoli</h1>
+        <p class="small text-body-secondary">Ogni ruolo dà dei permessi. I cambi valgono dal prossimo accesso
+            della persona.</p>
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <form method="post" th:action="@{/utenti/{id}/ruoli(id=${utente.id})}">
+            <div class="list-group mb-4">
+                <label th:each="r : ${ruoli}" class="list-group-item d-flex gap-3">
+                    <input class="form-check-input flex-shrink-0 mt-1" type="checkbox" name="ruolo"
+                           th:value="${r.codice}" th:checked="${assegnati.contains(r.codice)}">
+                    <span>
+                        <span class="fw-semibold" th:text="${r.codice}">SOCIO</span>
+                        <span class="d-block small" th:text="${r.descrizione}">Accesso base</span>
+                        <span class="d-block small text-body-secondary" th:text="${r.permessi} ?: 'nessun permesso'">
+                            DOCUMENTI_LETTURA</span>
+                    </span>
+                </label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg w-100">Salva</button>
+        </form>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

@@ -60,6 +60,18 @@
         </div>
         <div class="offcanvas-body d-flex flex-column p-3">
             <a class="d-none d-lg-block mb-3" th:href="@{/}"><img th:src="@{/img/logo.png}" class="logo" style="height: 52px" alt="Pro Loco Nerito"></a>
+
+            <!-- Chi è entrato: nome e ruoli -->
+            <div class="d-flex align-items-center gap-2 mb-3 px-1 utente-menu" sec:authorize="isAuthenticated()">
+                <i class="bi bi-person-circle fs-3 text-body-secondary"></i>
+                <div class="lh-sm text-truncate">
+                    <div class="fw-semibold text-truncate" sec:authentication="principal.nomeCompleto">Nome Cognome</div>
+                    <div class="small text-body-secondary text-truncate"
+                         th:with="ruoli=${#authentication.principal.ruoliLeggibili}"
+                         th:text="${ruoli.isEmpty()} ? 'Nessun ruolo' : ${ruoli}">Tesoriere</div>
+                </div>
+            </div>
+
             <ul class="nav nav-pills flex-column gap-1">
                 <li class="nav-item">
                     <a class="nav-link" th:href="@{/}"><i class="bi bi-house me-2"></i>Home</a>
@@ -74,13 +86,17 @@
                 <li class="nav-item" sec:authorize="hasAnyAuthority('CASSA_LETTURA', 'EVENTI_GESTIONE')">
                     <a class="nav-link" th:href="@{/eventi}"><i class="bi bi-calendar-event me-2"></i>Eventi</a>
                 </li>
+                <li class="nav-item" sec:authorize="hasAnyAuthority('SOCI_LETTURA', 'UTENTI_GESTIONE')">
+                    <a class="nav-link" th:href="@{/soci}"><i class="bi bi-people me-2"></i>Soci</a>
+                </li>
             </ul>
 
             <div class="mt-auto pt-3 border-top" sec:authorize="isAuthenticated()">
-                <div class="small text-body-secondary mb-2">
-                    <i class="bi bi-person-circle me-1"></i>
-                    <span sec:authentication="principal.nomeCompleto">Nome Cognome</span>
-                </div>
+                <ul class="nav nav-pills flex-column gap-1 mb-3">
+                    <li class="nav-item">
+                        <a class="nav-link" th:href="@{/profilo}"><i class="bi bi-person-gear me-2"></i>Profilo</a>
+                    </li>
+                </ul>
                 <form method="post" th:action="@{/logout}">
                     <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
                         <i class="bi bi-box-arrow-right me-1"></i>Esci

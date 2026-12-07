@@ -1,0 +1,12 @@
+# Password dimenticata. Segnaposto: {nome}, {email}, {link}
+Oggetto: Nuova password per l'app della Pro Loco Nerito
+
+Ciao {nome},
+
+abbiamo ricevuto la richiesta di una nuova password per il tuo accesso ({email}).
+
+[Scegli la nuova password]
+
+Il link vale un'ora e si può usare una volta sola.
+
+Se non l'hai chiesto tu, ignora questa email: la password resta quella di prima.

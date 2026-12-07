@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class AmministratoreIniziale implements ApplicationRunner {
 
-    static final int LUNGHEZZA_MINIMA_PASSWORD = 12;
+    public static final int LUNGHEZZA_MINIMA_PASSWORD = 12;
 
     private static final Logger log = LoggerFactory.getLogger(AmministratoreIniziale.class);
 

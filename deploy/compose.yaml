@@ -42,6 +42,14 @@ services:
       PROLOCO_ADMIN_NOME: ${PROLOCO_ADMIN_NOME:-}
       PROLOCO_ADMIN_COGNOME: ${PROLOCO_ADMIN_COGNOME:-}
       PROLOCO_ADMIN_PASSWORD: ${PROLOCO_ADMIN_PASSWORD:-}
+      # Email: SMTP Aruba (smtps.aruba.it:465, casella noreply@)
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-465}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      PROLOCO_EMAIL_MITTENTE: ${PROLOCO_EMAIL_MITTENTE:-}
+      # Indirizzo pubblico, per i link di invito e reset nelle email
+      PROLOCO_EMAIL_URL_BASE: ${PROLOCO_EMAIL_URL_BASE:?manca PROLOCO_EMAIL_URL_BASE}
     ports:
       # Solo in locale: dall'esterno si arriva soltanto tramite Cloudflare Tunnel
       - "127.0.0.1:${PORTA_APP:?}:8080"

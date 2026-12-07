@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<!-- Impaginazione comune delle email: i testi sono in resources/email/*.txt -->
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${oggetto}">Oggetto</title>
+</head>
+<body style="margin: 0; padding: 0; background: #fbf8f2">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background: #fbf8f2">
+    <tr>
+        <td align="center" style="padding: 24px 12px">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+                   style="max-width: 560px; background: #ffffff; border-radius: 12px; border-top: 6px solid #2f55a8;
+                          font-family: Arial, Helvetica, sans-serif; color: #1c1c1c; font-size: 16px; line-height: 1.5">
+                <tr>
+                    <td align="center" style="padding: 24px 24px 8px">
+                        <img src="cid:logo" alt="Pro Loco Nerito" height="60" style="display: block; height: 60px; width: auto; border: 0">
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding: 8px 28px 8px">
+                        <th:block th:each="p : ${paragrafi}">
+                            <p th:if="${p.pulsante() == null}" style="margin: 0 0 16px" th:text="${p.testo()}">Testo</p>
+                            <th:block th:if="${p.pulsante() != null}">
+                                <p style="margin: 8px 0 8px; text-align: center">
+                                    <a th:href="${link}" th:text="${p.pulsante()}"
+                                       style="display: inline-block; background: #2f55a8; color: #ffffff; padding: 12px 28px;
+                                              border-radius: 999px; text-decoration: none; font-weight: bold">Pulsante</a>
+                                </p>
+                                <p style="margin: 0 0 16px; font-size: 13px; color: #555555; text-align: center">
+                                    Se il pulsante non funziona, copia questo indirizzo nel browser:<br>
+                                    <span style="word-break: break-all" th:text="${link}">https://...</span>
+                                </p>
+                            </th:block>
+                        </th:block>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding: 16px 28px 24px; border-top: 1px solid #eeeeee; font-size: 13px; color: #555555">
+                        <th:block th:each="riga, i : ${firma}"><span th:text="${riga}">Firma</span><br th:unless="${i.last}"></th:block>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

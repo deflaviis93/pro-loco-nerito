@@ -116,8 +116,18 @@ di GitHub (impostata in `git config --local user.email`).
 - **utenti**, **ruoli**, **permessi**, **ruoli_permessi**, **utenti_ruoli** (V1). Il primo
   amministratore lo crea l'app al primo avvio dalle variabili `PROLOCO_ADMIN_*` (solo se
   `utenti` è vuota): niente dati personali nelle migrazioni. Login con username o email.
-- Da fare: **persistent_logins** (remember me di Spring,
-  JdbcTokenRepositoryImpl), **token_utente** (inviti e reset password: si salva solo l'hash).
+- **Soci = righe di `utenti`** (V7, package `soci`): anagrafica (codice fiscale con carattere di
+  controllo, nascita, residenza, telefono, `data_ammissione`, `data_cessazione`, note) e account
+  insieme. `data_ammissione` NULL = solo account, non socio. Username ed email facoltativi (i soci
+  entrano con l'email). Non si cancellano (niente DELETE per `proloco_app`): cessazione, che
+  toglie anche l'accesso. Accesso: `attivo` + `password_hash` (NULL finché l'invito non è accettato).
+- **token_utente** (V7): inviti (7 giorni) e reset password (1 ora), monouso, solo l'hash SHA-256;
+  un nuovo token annulla i precedenti dello stesso tipo. Servizio `sicurezza/Accessi`, pagine
+  pubbliche `/accesso/attiva`, `/accesso/reimposta`, `/accesso/password-dimenticata`.
+- **persistent_logins** (V8): "Ricordami" di Spring (`JdbcTokenRepositoryImpl`, cookie `ricordami`,
+  30 giorni dall'ultimo uso, token che cambia a ogni uso). I file statici hanno una catena di filtri
+  a parte senza ricordami (richieste parallele = falso furto di cookie). Cambio di password, email o
+  abilitazione cancella i dispositivi (`TokenUtenti.chiudiTutti`); dal profilo "Esci da tutti i dispositivi".
 - Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
 - Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
   conti, movimenti, cassetti e serate). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
@@ -133,8 +143,11 @@ di GitHub (impostata in `git config --local user.email`).
   entra nella Cassa come entrata "Incasso bar", con la data della serata.
 - I contanti dati al bar dalla Cassa si registrano come spesa "Fondo cassa punto incontro".
 - Nessun inventario delle consumazioni: scelta voluta, troppo oneroso.
-- Registrazione utenti NON aperta: li crea l'amministratore e manda un link di invito
-  (stesso meccanismo del reset password).
+- Registrazione utenti NON aperta: chi gestisce i soci li inserisce e manda l'invito via email
+  (stesso meccanismo del reset password); chi non ha ruoli riceve SOCIO.
+- Email dell'app: interfaccia `email/InvioEmail` (SMTP con `spring.mail.*`; nei test `EmailDiProva`).
+  In locale Mailpit (`docker compose up -d mailpit`, http://localhost:8025). Variabili `MAIL_*`,
+  `PROLOCO_EMAIL_MITTENTE`, `PROLOCO_EMAIL_URL_BASE` (indirizzo fisso dei link, mai preso dalla richiesta).
 - Soldi: `BigDecimal` in Java, `numeric(12,2)` nel DB, mai `double`.
 
 ## Ruoli (bozza, da far approvare dal direttivo)
@@ -147,10 +160,17 @@ conto e ne cambia le impostazioni. `PUNTO_INCONTRO` (colonna `cassetti.permesso`
 conta le serate e imposta i contanti iniziali; la sua entrata in Cassa non richiede `CONTO_CASSA`.
 `CASSA_LETTURA` consulta tutti i conti, il punto incontro e gli eventi; `EVENTI_GESTIONE` crea e
 modifica eventi e voci.
+Soci: `SOCI_LETTURA` consulta, `SOCI_SCRITTURA` inserisce, modifica e invita. Regola anti-scalata
+(`AccessoSoci`): per chi ha ruoli diversi da SOCIO email, cessazione e accesso li cambia solo
+`UTENTI_GESTIONE`, che è anche l'unico ad assegnare i ruoli (`/utenti/{id}/ruoli`; deve restare
+almeno un utente con `UTENTI_GESTIONE`, nessuno se lo toglie da solo).
+Profilo (`/profilo`, package `profilo`, per tutti): ognuno vede i propri dati, corregge solo telefono e
+residenza e cambia la password (con quella attuale). Il resto del libro soci, email compresa, lo
+cambia chi gestisce i soci.
 - SOCIO: documenti, rendiconti approvati, avvisi, eventi, propria tessera. Niente dati personali altrui, niente movimenti di dettaglio.
 - CASSA_SERALE: `PUNTO_INCONTRO` (vede solo il menu "Punto incontro", non i conti).
 - Consigliere: lettura completa di cassa e soci.
-- TESORIERE: `CASSA_LETTURA` + i due `CONTO_*` + `PUNTO_INCONTRO` + `EVENTI_GESTIONE`. PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
+- TESORIERE: `CASSA_LETTURA` + i due `CONTO_*` + `PUNTO_INCONTRO` + `EVENTI_GESTIONE` + `SOCI_*` (V7). PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
 
 ## UI
 

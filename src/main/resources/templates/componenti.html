@@ -4,7 +4,8 @@
 
 <head th:fragment="head(titolo)">
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- viewport-fit=cover: la pagina arriva fino al bordo (sotto la barra dei gesti), vedi tema.css -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <!-- Token CSRF per le richieste HTMX (vedi js/app.js) -->
     <meta name="csrf-header" th:if="${_csrf}" th:content="${_csrf.headerName}">
     <meta name="csrf-token" th:if="${_csrf}" th:content="${_csrf.token}">
@@ -23,6 +24,7 @@
     <link rel="stylesheet" th:href="@{/css/tema.css}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <link rel="preload" th:href="@{/fonts/plus-jakarta-sans-latin.woff2}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" th:href="@{/fonts/fraunces-latin.woff2}" as="font" type="font/woff2" crossorigin>
     <!-- Modalità scura automatica in base al sistema -->
     <script>
         document.documentElement.dataset.bsTheme =

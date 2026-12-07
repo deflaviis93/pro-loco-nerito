@@ -146,3 +146,10 @@
     font-weight: 700;
     font-size: 1.1rem;
 }
+
+/* Menu a scomparsa sul telefono: i pulsanti in fondo restano sopra la barra dei gesti */
+@media (max-width: 991.98px) {
+    .menu-laterale .offcanvas-body {
+        padding-bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
+    }
+}

@@ -4,6 +4,11 @@ spring:
     import: optional:file:.env[.properties]
   thymeleaf:
     cache: false
+  # Modifiche a CSS e JS visibili senza riavviare (l'impronta si ricalcola a ogni richiesta)
+  web:
+    resources:
+      chain:
+        cache: false
   # In locale le email vanno a Mailpit (docker compose up -d mailpit): http://localhost:8025
   mail:
     host: ${MAIL_HOST:localhost}

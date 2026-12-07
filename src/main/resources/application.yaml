@@ -20,6 +20,22 @@ spring:
   thymeleaf:
     cache: true
 
+  # File statici in cache nel browser. I link @{...} dei template (e gli url() dei CSS)
+  # contengono l'impronta del contenuto (tema-<hash>.css): se il file cambia cambia anche
+  # l'indirizzo, quindi non si vede mai una versione vecchia. Quelli senza impronta (icone
+  # citate dal manifest) si aggiornano al massimo dopo la durata qui sotto.
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 7d
+      chain:
+        strategy:
+          content:
+            enabled: true
+            # Non il manifest: il suo indirizzo resta fisso per l'app installata
+            paths: /css/**,/js/**,/fonts/**,/img/**,/webjars/**
+
   # Documenti caricati: uguale a DocumentiService.DIMENSIONE_MASSIMA
   servlet:
     multipart:

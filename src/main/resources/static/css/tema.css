@@ -135,8 +135,18 @@
 }
 
 /* ---------- Pagina ---------- */
-body {
+/* Anche html ha il colore della carta: è quello che si vede sotto la barra dei gesti
+   del telefono e quando si "tira" la pagina oltre la fine */
+html, body {
     background-color: var(--pl-pagina);
+}
+/* Con viewport-fit=cover la pagina passa sotto barra di stato e barra dei gesti:
+   il contenuto resta fuori dalle zone che coprono (0 dove non ci sono) */
+body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
 }
 /* La striscia a quattro colori del sito, in cima a ogni pagina */
 body::before {

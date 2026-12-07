@@ -30,6 +30,9 @@ target/
 # Segreti
 .env
 
+# File caricati in locale (archivio su disco del profilo dev)
+dati/
+
 # IntelliJ
 .idea/
 

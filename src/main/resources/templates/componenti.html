@@ -43,16 +43,20 @@
 
 <!-- Barra in alto (solo telefono) + menu laterale: drawer su telefono, fisso da tablet/PC -->
 <th:block th:fragment="menu">
-    <nav class="navbar justify-content-start gap-3 border-bottom d-lg-none px-3">
+    <nav class="navbar sticky-top border-bottom d-lg-none px-3 barra-telefono">
+        <a class="navbar-brand d-flex align-items-center gap-2 m-0 p-0" th:href="@{/}">
+            <img th:src="@{/img/logo.png}" class="logo" style="height: 32px" alt="">
+            <span class="nome-app">Pro Loco Nerito</span>
+        </a>
+        <!-- A destra: col telefono in una mano si raggiunge col pollice -->
         <button class="btn btn-link text-body p-0" type="button"
                 data-bs-toggle="offcanvas" data-bs-target="#menuLaterale" aria-controls="menuLaterale"
                 aria-label="Apri il menu">
-            <i class="bi bi-list fs-3"></i>
+            <i class="bi bi-list fs-2"></i>
         </button>
-        <a class="navbar-brand m-0 p-0" th:href="@{/}"><img th:src="@{/img/logo.png}" class="logo" style="height: 32px" alt="Pro Loco Nerito"></a>
     </nav>
 
-    <aside class="offcanvas-lg offcanvas-start border-end menu-laterale" tabindex="-1" id="menuLaterale">
+    <aside class="offcanvas-lg offcanvas-end border-end menu-laterale" tabindex="-1" id="menuLaterale">
         <div class="offcanvas-header">
             <a class="offcanvas-title" th:href="@{/}"><img th:src="@{/img/logo.png}" class="logo" style="height: 36px" alt="Pro Loco Nerito"></a>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas"
@@ -88,6 +92,9 @@
                 </li>
                 <li class="nav-item" sec:authorize="hasAnyAuthority('SOCI_LETTURA', 'UTENTI_GESTIONE')">
                     <a class="nav-link" th:href="@{/soci}"><i class="bi bi-people me-2"></i>Soci</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasAnyAuthority('DOCUMENTI_LETTURA', 'DOCUMENTI_CARICA')">
+                    <a class="nav-link" th:href="@{/documenti}"><i class="bi bi-folder2-open me-2"></i>Documenti</a>
                 </li>
             </ul>
 

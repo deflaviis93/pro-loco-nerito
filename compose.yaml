@@ -44,6 +44,8 @@ services:
       PROLOCO_ADMIN_COGNOME: ${PROLOCO_ADMIN_COGNOME:-}
       PROLOCO_ADMIN_PASSWORD: ${PROLOCO_ADMIN_PASSWORD:-}
       MAIL_HOST: mailpit
+      # Documenti su disco, nella home dell'utente del container (/app non è scrivibile)
+      ARCHIVIO_CARTELLA: /home/proloco/archivio
     ports:
       - "127.0.0.1:8080:8080"
 

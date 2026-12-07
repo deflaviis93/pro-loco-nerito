@@ -136,3 +136,13 @@
     border-radius: .375rem;
     padding: 2px 4px;
 }
+
+/* Barra in alto del telefono: logo e nome a sinistra, menu a destra */
+.barra-telefono {
+    background: var(--bs-body-bg);
+}
+.barra-telefono .nome-app {
+    font-family: var(--pl-titoli);
+    font-weight: 700;
+    font-size: 1.1rem;
+}

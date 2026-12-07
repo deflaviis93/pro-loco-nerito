@@ -13,6 +13,11 @@ spring:
       mail.smtps.auth: false
 
 proloco:
+  # In locale i file stanno nella cartella dati/archivio (fuori dal repository).
+  # Per provare il bucket vero: ARCHIVIO_TIPO=s3 e le ARCHIVIO_S3_* nel .env
+  archivio:
+    tipo: ${ARCHIVIO_TIPO:disco}
+    cartella: ${ARCHIVIO_CARTELLA:dati/archivio}
   email:
     mittente: ${PROLOCO_EMAIL_MITTENTE:Pro Loco Nerito <noreply@example.org>}
 

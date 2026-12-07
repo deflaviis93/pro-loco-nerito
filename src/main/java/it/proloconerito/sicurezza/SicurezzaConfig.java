@@ -62,6 +62,10 @@ public class SicurezzaConfig {
                 .requestMatchers(HttpMethod.POST, "/soci/**").hasAnyAuthority("SOCI_SCRITTURA", "UTENTI_GESTIONE")
                 .requestMatchers("/soci/**").hasAnyAuthority("SOCI_LETTURA", "UTENTI_GESTIONE")
                 .requestMatchers("/utenti/**").hasAuthority("UTENTI_GESTIONE")
+                // Documenti: i riservati al direttivo li controlla AccessoDocumenti
+                .requestMatchers("/documenti/nuovo", "/documenti/*/modifica").hasAuthority("DOCUMENTI_CARICA")
+                .requestMatchers(HttpMethod.POST, "/documenti/**").hasAuthority("DOCUMENTI_CARICA")
+                .requestMatchers("/documenti/**").hasAnyAuthority("DOCUMENTI_LETTURA", "DOCUMENTI_CARICA")
                 .anyRequest().authenticated())
             // I link di invito e reset contengono il token: non va passato ad altri siti
             .headers(intestazioni -> intestazioni

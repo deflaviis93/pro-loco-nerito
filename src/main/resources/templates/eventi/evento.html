@@ -17,49 +17,22 @@
         <div th:replace="~{componenti :: periodo-evento(${e})}"></div>
         <div th:replace="~{componenti :: messaggi}"></div>
 
-        <!-- Anno per anno -->
-        <nav class="d-flex align-items-center justify-content-between mb-2" aria-label="Anno">
-            <a th:if="${b.precedente}" class="btn btn-link px-2" aria-label="Anno precedente"
-               th:href="@{/eventi/{id}(id=${e.id},anno=${b.precedente})}"><i class="bi bi-chevron-left"></i></a>
-            <span th:unless="${b.precedente}" class="btn btn-link px-2 disabled" aria-hidden="true"><i class="bi bi-chevron-left"></i></span>
-            <h2 class="h6 mb-0" th:text="${b.anno}">2026</h2>
-            <a th:if="${b.successivo}" class="btn btn-link px-2" aria-label="Anno successivo"
-               th:href="@{/eventi/{id}(id=${e.id},anno=${b.successivo})}"><i class="bi bi-chevron-right"></i></a>
-            <span th:unless="${b.successivo}" class="btn btn-link px-2 disabled" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
-        </nav>
-
         <div class="card mb-3">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-baseline">
-                    <span th:text="${e.vincolato} ? 'Saldo del fondo a fine anno' : 'Saldo a fine anno'">Saldo del fondo</span>
-                    <span class="fs-3 fw-semibold text-nowrap" th:text="${@formato.euro(b.saldoFine())}">1.240,00 €</span>
+                    <span th:text="${b.risultato().signum() < 0} ? 'Costo dell\'evento' : 'Risultato dell\'evento'">Risultato dell'evento</span>
+                    <span class="fs-3 fw-semibold text-nowrap"
+                          th:classappend="${b.risultato().signum() < 0} ? 'importo-uscita' : 'importo-entrata'"
+                          th:text="${@formato.euroConSegno(b.risultato())}">+1.240,00 €</span>
                 </div>
                 <div class="small text-body-secondary d-flex flex-wrap column-gap-3">
-                    <span th:if="${b.riportato.signum() != 0}">Dagli anni precedenti
-                        <strong th:text="${@formato.euro(b.riportato)}">310,00 €</strong></span>
-                    <span>Raccolto <strong class="importo-entrata" th:text="${@formato.euroConSegno(b.entrate)}">+2.150,00 €</strong></span>
+                    <span>Incassato <strong class="importo-entrata" th:text="${@formato.euroConSegno(b.entrate)}">+2.150,00 €</strong></span>
                     <span>Speso <strong class="importo-uscita" th:text="${@formato.euroConSegno(b.uscite.negate())}">−910,00 €</strong></span>
-                </div>
-
-                <!-- Speso rispetto a quanto disponibile: barra sullo stesso colore, più chiaro per il resto -->
-                <div th:if="${b.disponibile().signum() > 0 or b.uscite.signum() > 0}" class="mt-3">
-                    <div class="metro" role="meter" aria-valuemin="0" aria-valuemax="100"
-                         th:aria-valuenow="${b.quotaSpesa()}"
-                         th:classappend="${b.sforato()} ? 'metro-sforato'"
-                         aria-label="Quota spesa del disponibile">
-                        <div class="metro-pieno" th:style="'width:' + ${b.sforato() ? 100 : b.quotaSpesa()} + '%'"></div>
-                    </div>
-                    <div class="small mt-1" th:classappend="${b.sforato()} ? 'text-danger-emphasis' : 'text-body-secondary'">
-                        <span th:unless="${b.sforato()}">Speso il <span th:text="${@formato.percentuale(b.quotaSpesa())}">42%</span>
-                            di <span th:text="${@formato.euro(b.disponibile())}">2.460,00 €</span> disponibili</span>
-                        <span th:if="${b.sforato()}"><i class="bi bi-exclamation-triangle me-1"></i>Speso più del disponibile:
-                            la differenza è coperta dal fondo generale</span>
-                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Voci dell'anno -->
+        <!-- Per voce -->
         <th:block th:unless="${b.voci.isEmpty()}">
             <h2 class="h6">Per voce</h2>
             <div class="table-responsive mb-4">
@@ -85,8 +58,8 @@
             </div>
         </th:block>
 
-        <!-- Movimenti dell'anno -->
-        <p class="text-body-secondary text-center" th:if="${b.vuoto()}">Nessun movimento in questo anno.</p>
+        <!-- Movimenti -->
+        <p class="text-body-secondary text-center" th:if="${b.vuoto()}">Nessun movimento registrato per questo evento.</p>
         <section th:each="g : ${b.giorni}" class="mb-3">
             <h3 class="small text-uppercase text-body-secondary fw-semibold border-bottom pb-1 mb-1"
                 th:text="${@formato.giorno(g.data)}">venerdì 4 dicembre</h3>

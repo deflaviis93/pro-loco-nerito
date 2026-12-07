@@ -12,8 +12,6 @@ public class EventoForm {
     @Size(max = 60, message = "Al massimo 60 caratteri")
     private String nome;
 
-    private boolean vincolato;
-
     private LocalDate dataInizio;
 
     private LocalDate dataFine;
@@ -26,7 +24,6 @@ public class EventoForm {
     public static EventoForm da(Evento e) {
         var form = new EventoForm();
         form.nome = e.nome();
-        form.vincolato = e.vincolato();
         form.dataInizio = e.dataInizio();
         form.dataFine = e.dataFine();
         form.note = e.note();
@@ -36,8 +33,6 @@ public class EventoForm {
 
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome == null ? null : nome.strip(); }
-    public boolean isVincolato() { return vincolato; }
-    public void setVincolato(boolean vincolato) { this.vincolato = vincolato; }
     public LocalDate getDataInizio() { return dataInizio; }
     public void setDataInizio(LocalDate dataInizio) { this.dataInizio = dataInizio; }
     public LocalDate getDataFine() { return dataFine; }

@@ -1,10 +1,10 @@
 # Pro Loco Nerito APS
 
 Web app "ProLocoNerito" (PWA, mobile first), gestionale della Pro Loco Nerito APS:
-la cassa è la prima funzionalità, poi soci, documenti, verbali. Associazione
+la cassa è la prima funzionalità (con il punto incontro a parte), poi soci, documenti, verbali. Associazione
 (Nerito di Crognaleto, TE), di promozione sociale iscritta al RUNTS.
 Package Java `it.proloconerito`, un
-sotto-package per funzionalità (`sicurezza`, poi `cassa`, `soci`, ...). Lingua del progetto: italiano
+sotto-package per funzionalità (`sicurezza`, `cassa`, `puntoincontro`, poi `soci`, ...). Lingua del progetto: italiano
 (codice, tabelle, UI e commenti in italiano).
 
 ## Stack
@@ -81,28 +81,34 @@ di GitHub (impostata in `git config --local user.email`).
 
 ## Modello dei dati (bozza in docs/bozze-sql, da portare in migrazioni un pezzo alla volta)
 
-- **conti** = DOVE sono i soldi. Sono **tre, fissi**, creati dalla migrazione V3 (`codice`):
-  `CASSA` (contanti del tesoriere), `BANCA` (conto corrente), `PUNTO_INCONTRO` (cassetto del bar).
-  Non si creano, non si cancellano, non si disattivano. Hanno `saldo_iniziale` +
+- **conti** = DOVE sono i soldi. Sono **due, fissi** (`codice`, V3, V5 e V6): `CASSA` (contanti
+  del tesoriere) e `BANCA` (conto corrente). Il punto incontro NON è un conto (V6: il vecchio conto
+  è eliminato, i suoi giroconti con la Cassa sono diventati entrate/spese). Niente conti dismessi
+  (nessuna colonna `attivo`): non si creano, non si cancellano. Hanno `saldo_iniziale` +
   `data_saldo_iniziale` (impostabili dall'app finché non ci sono registrazioni) e un
-  `permesso` ciascuno. I fondi per un evento (es. Fuoco di Natale) NON sono conti: sono eventi.
-- **eventi** = A COSA sono destinati i soldi (V4). `vincolato = true` per i fondi che si
-  portano avanti negli anni (Natale): il residuo resta all'evento, la pagina si guarda anno per
-  anno con il riportato. Movimento senza evento = fondo generale. **voci_evento** = parti
+  `permesso` ciascuno.
+- **eventi** = per sapere quanto ha **incassato** e quanto è **costato** ogni evento (V4, V6):
+  entrate e spese registrate con l'evento. Niente fondi vincolati né riporti tra anni: la pagina
+  dell'evento mostra il totale di sempre (incassato, speso, risultato), per voce, e i movimenti.
+  Movimento senza evento = attività generale. **voci_evento** = parti
   dell'evento (carretto bevande, fuoco...), ognuna con entrate e spese; la categoria resta quella
   generale. Giroconti e conteggi senza evento. Evento e voce si correggono sul movimento (non su
   storni e stornati); eventi e voci non si cancellano, si archiviano. Contributi registrati
-  quando arrivano i soldi (rendiconto per cassa). Nella pagina Conti: "di cui vincolati / liberi".
-  Da fare: preventivo per voce.
+  quando arrivano i soldi (rendiconto per cassa). Da fare: preventivo per voce.
 - **categorie** = tipo di entrata/uscita (in futuro: voce del Modello D del rendiconto per cassa).
 - **movimenti**: entrata (`conto_da` NULL), uscita (`conto_a` NULL),
   giroconto (entrambi valorizzati, categoria NULL). `importo > 0`, `client_uuid`
   generato dal client (idempotenza per la coda offline), `storno_di` per le correzioni.
   **Non si cancellano e non si modificano data/importo/conti: si storna** (V2: trigger + permessi).
   Va controllato nel service Java che la categoria sia coerente col tipo di movimento.
-- **chiusure_cassa**: conteggio di chiusura del punto incontro (`banconote`, `monete`,
-  `contato` generato, `saldo_registrato`, `incasso`/`differenza`). Uno per serata, in ordine
-  di data; dopo il conteggio il saldo del conto è esattamente il contato. Immutabili tranne la nota.
+- **cassetti** + **serate** (V5, package `puntoincontro`): il cassetto del bar (oggi solo il punto
+  incontro, `codice = PUNTO_INCONTRO`) con `contanti_iniziali` + `data_inizio`,
+  `conto_versamento_id` (la Cassa) e `permesso`. Una serata = un conteggio di chiusura (`inizio`,
+  `banconote`, `monete`, `versato`; generati `contato`, `incasso` = contato − inizio, anche negativo,
+  `resta` = contato − versato). Una per serata, in ordine di data; `inizio` = `resta` della serata
+  prima. Il `versato` entra nella Cassa come entrata "Incasso bar" (`serate.movimento_id`): è
+  l'unico collegamento con la cassa. Immutabili tranne la nota. La tabella ammette più cassetti
+  solo per isolare i test.
 - **giustificativi** + **giustificativi_file**: scontrini/fatture/ricevute (più pagine),
   `numero_prog` da scrivere a penna sulla carta. Foto compresse nel browser,
   salvate su storage (interfaccia `DocumentStorage`: disco/bytea ora, R2 poi).
@@ -114,22 +120,18 @@ di GitHub (impostata in `git config --local user.email`).
   JdbcTokenRepositoryImpl), **token_utente** (inviti e reset password: si salva solo l'hash).
 - Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
 - Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
-  conti, movimenti e chiusure). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
+  conti, movimenti, cassetti e serate). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
 
 ## Regole di dominio
 
-- Il bar del punto incontro NON è una cassa separata: è il conto "Punto incontro".
-  A fine serata resta un fondo cassa in banconote più gli spicci: l'importo del fondo è un
-  **parametro configurabile dell'app, mai scritto nel codice**. Le banconote in più vanno
-  alla cassa del tesoriere (giroconto); gli spicci si tolgono solo quando sono troppi.
-- Niente procedura "Chiusura serale" a parte: tutto si fa dalla pagina del conto Punto incontro,
-  che ha solo due azioni. Il **conteggio di chiusura** (banconote + monete) scrive la differenza
-  rispetto al saldo registrato come entrata "Incasso bar" (o uscita "Differenze di cassa" se
-  mancano soldi); poi l'app propone lo **spostamento in cassa** (giroconto) delle banconote oltre
-  il fondo cassa. Nel Punto incontro **non si registrano entrate né spese** a mano: le spese
-  pagate dal cassetto non si registrano, l'incasso è al netto (lo impone anche il database).
-- Il fondo cassa è il campo `conti.fondo_cassa` del Punto incontro (impostazioni del conto):
-  la sua presenza abilita il conteggio.
+- La **cassa** ha solo Cassa contanti e Conto corrente. Il **punto incontro** (il bar) è una
+  funzionalità a parte (menu "Punto incontro", `/punto-incontro`): i contanti del cassetto NON
+  sono nei saldi dei conti.
+- Il **conteggio di chiusura** (banconote + monete) dà l'incasso della serata (al netto: le spese
+  pagate dal cassetto non si registrano). Nel riepilogo si sceglie quanto portare in cassa
+  (nessuna proposta automatica, niente fondo cassa nell'app): quell'importo
+  entra nella Cassa come entrata "Incasso bar", con la data della serata.
+- I contanti dati al bar dalla Cassa si registrano come spesa "Fondo cassa punto incontro".
 - Nessun inventario delle consumazioni: scelta voluta, troppo oneroso.
 - Registrazione utenti NON aperta: li crea l'amministratore e manda un link di invito
   (stesso meccanismo del reset password).
@@ -139,14 +141,16 @@ di GitHub (impostata in `git config --local user.email`).
 
 Usare permessi (`CASSA_LETTURA`, `CONTO_CASSA`, `SOCI_LETTURA`, `DOCUMENTI_CARICA`,
 `VERBALI_SCRITTURA`, ...) assegnati ai ruoli, non controlli sui ruoli nel codice.
-Cassa: **un permesso per conto** (`CONTO_CASSA`, `CONTO_BANCA`, `CONTO_PUNTO_INCONTRO`, colonna
-`conti.permesso`, controllato da `AccessoConti`): chi lo ha registra entrate, spese, conteggi e
-giroconti **in uscita** da quel conto e ne cambia le impostazioni. `CASSA_LETTURA` consulta tutti i conti
-e gli eventi; `EVENTI_GESTIONE` crea e modifica eventi e voci.
+Cassa: **un permesso per conto** (`CONTO_CASSA`, `CONTO_BANCA`, colonna `conti.permesso`,
+controllato da `AccessoConti`): chi lo ha registra entrate, spese e giroconti **in uscita** da quel
+conto e ne cambia le impostazioni. `PUNTO_INCONTRO` (colonna `cassetti.permesso`, `AccessoPuntoIncontro`)
+conta le serate e imposta i contanti iniziali; la sua entrata in Cassa non richiede `CONTO_CASSA`.
+`CASSA_LETTURA` consulta tutti i conti, il punto incontro e gli eventi; `EVENTI_GESTIONE` crea e
+modifica eventi e voci.
 - SOCIO: documenti, rendiconti approvati, avvisi, eventi, propria tessera. Niente dati personali altrui, niente movimenti di dettaglio.
-- CASSA_SERALE: `CONTO_PUNTO_INCONTRO` (dal menu "Conti" arriva dritto al punto incontro).
+- CASSA_SERALE: `PUNTO_INCONTRO` (vede solo il menu "Punto incontro", non i conti).
 - Consigliere: lettura completa di cassa e soci.
-- TESORIERE: `CASSA_LETTURA` + i tre `CONTO_*` + `EVENTI_GESTIONE`. PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
+- TESORIERE: `CASSA_LETTURA` + i due `CONTO_*` + `PUNTO_INCONTRO` + `EVENTI_GESTIONE`. PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
 
 ## UI
 
@@ -164,8 +168,8 @@ e gli eventi; `EVENTI_GESTIONE` crea e modifica eventi e voci.
   `web/TipiFile`), icone col logo in `static/img/` (`icon-180` apple-touch, `icon-192`/`icon-512`,
   `icon-maskable-512` = logo ridotto all'80% per il ritaglio di Android). Ancora niente service worker (offline: punto 5).
 - Movimenti di un conto: navigazione per mese (dal mese del saldo iniziale a quello corrente)
-  con i totali; Cassa e Banca raggruppati per giorno, Punto incontro una riga per serata
-  (incasso, spostato in cassa, resta) che si apre sui movimenti. Niente paginazione numerata.
+  con i totali, raggruppati per giorno. Punto incontro: stessa navigazione, una riga per serata
+  (incasso, in cassa, resta) che si apre sui dettagli del conteggio. Niente paginazione numerata.
 
 ## Roadmap
 

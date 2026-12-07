@@ -1,4 +1,4 @@
-package it.proloconerito.cassa;
+package it.proloconerito.puntoincontro;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -9,7 +9,10 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Quello che inserisce chi conta i contanti a fine serata. */
+/**
+ * Quello che inserisce chi conta i contanti a fine serata. {@code versato}, quanto si
+ * porta in cassa, si sceglie nel riepilogo: null finché non si sceglie.
+ */
 public class DatiConteggio {
 
     @NotNull
@@ -27,6 +30,10 @@ public class DatiConteggio {
     @DecimalMin(value = "0.00", message = "Non può essere negativo")
     @Digits(integer = 8, fraction = 2, message = "Al massimo due decimali")
     private BigDecimal monete;
+
+    @DecimalMin(value = "0.00", message = "Non può essere negativo")
+    @Digits(integer = 8, fraction = 2, message = "Al massimo due decimali")
+    private BigDecimal versato;
 
     @Size(max = 500, message = "Al massimo 500 caratteri")
     private String note;
@@ -52,6 +59,8 @@ public class DatiConteggio {
     public void setBanconote(BigDecimal banconote) { this.banconote = banconote; }
     public BigDecimal getMonete() { return monete; }
     public void setMonete(BigDecimal monete) { this.monete = monete; }
+    public BigDecimal getVersato() { return versato; }
+    public void setVersato(BigDecimal versato) { this.versato = versato; }
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note == null || note.isBlank() ? null : note.strip(); }
 }

@@ -30,16 +30,11 @@ public record EstrattoMese(
         YearMonth successivo) {
 
     /**
-     * Una giornata (per il punto incontro, una serata).
-     * {@code entrate} e {@code uscite} positive; {@code giroconti} con segno (negativo se escono).
+     * Una giornata. {@code entrate} e {@code uscite} positive; {@code giroconti} con segno
+     * (negativo se escono).
      */
     public record Giorno(LocalDate data, List<RigaMovimento> movimenti, BigDecimal entrate,
                          BigDecimal uscite, BigDecimal giroconti, BigDecimal saldoFine) {
-
-        /** Entrate meno uscite: per il punto incontro l'incasso (negativo se ammanco). */
-        public BigDecimal risultato() {
-            return entrate.subtract(uscite);
-        }
     }
 
     /**

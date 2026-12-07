@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 
 import org.springframework.stereotype.Component;
 
-/** Date proposte nei form della cassa. */
+/** Date proposte nei form della cassa e del punto incontro. */
 @Component
 public class CalendarioCassa {
 
@@ -28,10 +28,5 @@ public class CalendarioCassa {
         LocalDateTime adesso = LocalDateTime.now(orologio);
         LocalDate oggi = adesso.toLocalDate();
         return adesso.getHour() < ORA_CAMBIO_GIORNATA ? oggi.minusDays(1) : oggi;
-    }
-
-    /** Per il punto incontro conta la serata, per gli altri conti il giorno. */
-    public LocalDate proposta(Conto conto) {
-        return conto.conConteggio() ? serata() : oggi();
     }
 }

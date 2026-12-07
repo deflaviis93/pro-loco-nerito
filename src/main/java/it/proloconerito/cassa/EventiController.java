@@ -45,9 +45,8 @@ public class EventiController {
     }
 
     @GetMapping("/{id}")
-    public String evento(@PathVariable long id, @RequestParam(required = false) Integer anno,
-                         @AuthenticationPrincipal UtenteAutenticato utente, Model model) {
-        model.addAttribute("b", servizio.bilancio(trova(id), anno));
+    public String evento(@PathVariable long id, @AuthenticationPrincipal UtenteAutenticato utente, Model model) {
+        model.addAttribute("b", servizio.bilancio(trova(id)));
         model.addAttribute("puoGestire", puoGestire(utente));
         return "eventi/evento";
     }

@@ -15,16 +15,11 @@
             <div id="titolo-totale" class="text-body-secondary"
                  th:text="${r.completo} ? 'Totale della Pro Loco' : 'Totale dei tuoi conti'">Totale della Pro Loco</div>
             <div class="totale-hero" th:text="${@formato.euro(r.totale)}">2.315,40 €</div>
-            <div class="small text-body-secondary" th:if="${vincolati != null and vincolati.signum() > 0}">
-                di cui <a th:href="@{/eventi}" class="link-secondary">vincolati per eventi</a>
-                <strong th:text="${@formato.euro(vincolati)}">1.240,00 €</strong> · liberi
-                <strong th:text="${@formato.euro(r.totale.subtract(vincolati))}">1.075,40 €</strong>
-            </div>
 
             <!-- Come si divide il totale: barra sottile, le card sotto fanno da legenda -->
             <div th:if="${r.conBarra()}" class="barra-quote mt-2" role="img"
                  aria-label="Divisione del totale tra i conti: le quote sono indicate in ogni conto qui sotto">
-                <th:block th:each="c : ${r.attivi}">
+                <th:block th:each="c : ${r.conti}">
                     <span th:if="${c.saldo.signum() > 0}" class="segmento" tabindex="0"
                           th:classappend="'serie-' + ${c.serie()}"
                           th:style="'flex-grow:' + ${c.saldo}"
@@ -34,14 +29,14 @@
         </section>
 
         <!-- Una card per conto: si tocca per entrare -->
-        <div class="row row-cols-1 row-cols-sm-3 g-3 mb-4">
-            <div class="col" th:each="c : ${r.attivi}">
+        <div class="row row-cols-1 row-cols-sm-2 g-3 mb-4">
+            <div class="col" th:each="c : ${r.conti}">
                 <div class="card h-100 card-conto">
                     <div class="card-body">
                         <div class="d-flex align-items-center gap-2 mb-2">
                             <i class="bi text-body-secondary fs-5" th:classappend="${c.icona()}"></i>
                             <a class="stretched-link text-body text-decoration-none fw-semibold"
-                               th:href="@{/cassa/conti/{id}(id=${c.id})}" th:text="${c.nome}">Punto incontro</a>
+                               th:href="@{/cassa/conti/{id}(id=${c.id})}" th:text="${c.nome}">Cassa</a>
                         </div>
                         <div class="fs-4 fw-semibold text-nowrap" th:text="${@formato.euro(c.saldo)}">81,60 €</div>
                         <div class="small text-body-secondary d-flex align-items-center gap-1">
@@ -49,25 +44,10 @@
                             <span th:if="${r.conBarra()}" th:text="${@formato.percentuale(r.quota(c))} + ' del totale'">4% del totale</span>
                             <span th:unless="${r.conBarra()}" th:text="${c.contanti()} ? 'Contanti' : 'Banca'">Contanti</span>
                         </div>
-                        <div class="small text-body-secondary mt-1" th:if="${c.conConteggio()}">
-                            Fondo cassa <span th:text="${@formato.euro(c.fondoCassa)}">40,00 €</span>
-                        </div>
                     </div>
                 </div>
             </div>
         </div>
-
-        <!-- Conti dismessi: solo consultazione -->
-        <th:block th:unless="${r.dismessi.isEmpty()}">
-            <h2 class="h6 text-body-secondary">Conti dismessi</h2>
-            <div class="list-group list-group-flush small">
-                <a th:each="c : ${r.dismessi}" th:href="@{/cassa/conti/{id}(id=${c.id})}"
-                   class="list-group-item list-group-item-action px-0 d-flex justify-content-between text-body-secondary">
-                    <span th:text="${c.nome}">Vecchio conto (dismesso)</span>
-                    <span class="text-nowrap" th:text="${@formato.euro(c.saldo)}">0,00 €</span>
-                </a>
-            </div>
-        </th:block>
     </main>
 </div>
 <th:block th:replace="~{componenti :: script}"></th:block>

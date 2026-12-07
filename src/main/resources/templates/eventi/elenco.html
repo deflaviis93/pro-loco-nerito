@@ -15,8 +15,8 @@
         <div th:replace="~{componenti :: messaggi}"></div>
 
         <p class="text-body-secondary small">
-            A cosa sono destinati i soldi. I fondi vincolati si portano avanti negli anni:
-            quello che avanza resta all'evento.
+            Quanto ha incassato e quanto è costato ogni evento: si registra scegliendo l'evento
+            nelle entrate e nelle spese.
         </p>
 
         <div class="alert alert-info" th:if="${eventi.isEmpty()}">Non ci sono ancora eventi.</div>
@@ -31,9 +31,11 @@
                                th:href="@{/eventi/{id}(id=${et.evento.id})}" th:text="${et.evento.nome}">Natale</a>
                         </div>
                         <div class="small text-body-secondary mb-2" th:replace="~{componenti :: periodo-evento(${et.evento})}"></div>
-                        <div class="fs-4 fw-semibold text-nowrap" th:text="${@formato.euro(et.totali.saldo())}">1.240,00 €</div>
+                        <div class="fs-4 fw-semibold text-nowrap"
+                             th:classappend="${et.totali.saldo().signum() < 0} ? 'importo-uscita' : 'importo-entrata'"
+                             th:text="${@formato.euroConSegno(et.totali.saldo())}">+1.240,00 €</div>
                         <div class="small text-body-secondary">
-                            Raccolto <span class="importo-entrata" th:text="${@formato.euroConSegno(et.totali.entrate)}">+2.150,00 €</span>
+                            Incassato <span class="importo-entrata" th:text="${@formato.euroConSegno(et.totali.entrate)}">+2.150,00 €</span>
                             · Speso <span class="importo-uscita" th:text="${@formato.euroConSegno(et.totali.uscite.negate())}">−910,00 €</span>
                         </div>
                     </div>
@@ -47,7 +49,7 @@
                 <a th:each="et : ${eventi}" th:if="${!et.evento.attivo}" th:href="@{/eventi/{id}(id=${et.evento.id})}"
                    class="list-group-item list-group-item-action px-0 d-flex justify-content-between text-body-secondary">
                     <span th:text="${et.evento.nome}">Sagra 2026</span>
-                    <span class="text-nowrap" th:text="${@formato.euro(et.totali.saldo())}">0,00 €</span>
+                    <span class="text-nowrap" th:text="${@formato.euroConSegno(et.totali.saldo())}">+0,00 €</span>
                 </a>
             </div>
         </th:block>

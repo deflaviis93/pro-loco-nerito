@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Conferma il conteggio')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <h1 class="h4 mb-1">Conferma il conteggio</h1>
+        <p class="text-body-secondary mb-3">
+            <span th:text="${cassetto.nome}">Punto incontro</span> ·
+            serata di <span th:text="${@formato.dataEstesa(dati.data)}">venerdì 4 dicembre 2026</span>
+        </p>
+
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <div class="card mb-3">
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>Banconote</span>
+                    <span class="text-nowrap" th:text="${@formato.euro(c.banconote)}">235,00 €</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>Monete</span>
+                    <span class="text-nowrap" th:text="${@formato.euro(c.monete)}">41,60 €</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between fw-semibold">
+                    <span>Contato</span>
+                    <span class="text-nowrap" th:text="${@formato.euro(c.contato)}">276,60 €</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between text-body-secondary">
+                    <span>A inizio serata</span>
+                    <span class="text-nowrap" th:text="${@formato.euro(c.inizio)}">50,00 €</span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between fw-semibold">
+                    <span th:text="${c.ammanco()} ? 'Mancano' : 'Incasso della serata'">Incasso della serata</span>
+                    <span class="text-nowrap" th:classappend="${c.ammanco()} ? 'importo-uscita' : 'importo-entrata'"
+                          th:text="${@formato.euroConSegno(c.incasso)}">+226,60 €</span>
+                </li>
+            </ul>
+        </div>
+
+        <form method="post" th:object="${dati}" th:action="@{/punto-incontro/{id}/conteggio(id=${cassetto.id})}" novalidate>
+            <!-- I conteggi viaggiano nascosti fino alla conferma -->
+            <input type="hidden" th:field="*{clientUuid}">
+            <input type="hidden" th:field="*{data}">
+            <input type="hidden" th:field="*{banconote}">
+            <input type="hidden" th:field="*{monete}">
+            <input type="hidden" th:field="*{note}">
+
+            <!-- Quanto si porta via: entra in cassa come "Incasso bar" -->
+            <div class="mb-3">
+                <label for="versato" class="form-label"
+                       th:text="'Porti in ' + ${cassetto.contoVersamento} + ' (€)'">Porti in Cassa (€)</label>
+                <input type="number" step="0.01" min="0" inputmode="decimal" class="form-control form-control-lg"
+                       autofocus required th:field="*{versato}" th:errorclass="is-invalid"
+                       th:attr="hx-post=@{/punto-incontro/{id}/conteggio/resta(id=${cassetto.id})}"
+                       hx-trigger="input changed delay:300ms" hx-target="#resta" hx-swap="outerHTML"
+                       hx-include="closest form">
+                <div class="invalid-feedback" th:errors="*{versato}"></div>
+                <div class="form-text">
+                    Da 0 € fino a tutto il contato
+                    (<span th:text="${@formato.euro(c.contato)}">276,60 €</span>): entra in
+                    <span th:text="${cassetto.contoVersamento}">Cassa</span> come entrata <strong>Incasso bar</strong>,
+                    il resto rimane nel cassetto.
+                </div>
+            </div>
+            <p id="resta" th:fragment="resta" class="fw-semibold">
+                <th:block th:if="${resta != null}">
+                    Nel cassetto restano <span class="text-nowrap" th:text="${@formato.euro(resta)}">81,60 €</span>
+                </th:block>
+                <span th:if="${resta == null and dati.versato != null}" class="text-danger">Importo non valido</span>
+            </p>
+
+            <p class="small" th:if="${dati.note}"><strong>Note:</strong> <span th:text="${dati.note}"></span></p>
+
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="bi bi-check-lg me-1"></i>Conferma
+                </button>
+                <button type="submit" class="btn btn-outline-secondary"
+                        th:formaction="@{/punto-incontro/{id}/conteggio/modifica(id=${cassetto.id})}">
+                    <i class="bi bi-pencil me-1"></i>Modifica
+                </button>
+            </div>
+        </form>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

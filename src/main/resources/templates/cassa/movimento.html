@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="it" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{componenti :: head(${conto.conConteggio()} ? 'Sposta in cassa' : ${tipo.titolo})}"></head>
+<head th:replace="~{componenti :: head(${tipo.titolo})}"></head>
 <body>
 <div th:replace="~{componenti :: avviso-ambiente}"></div>
 <div class="d-lg-flex min-vh-100">
@@ -9,7 +9,7 @@
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
         <a th:href="@{/cassa/conti/{id}(id=${conto.id})}" class="small text-decoration-none">
             <i class="bi bi-arrow-left"></i> <span th:text="${conto.nome}">Punto incontro</span></a>
-        <h1 class="h4 mt-2 mb-1" th:text="${conto.conConteggio()} ? 'Sposta in cassa' : ${tipo.titolo}">Spesa</h1>
+        <h1 class="h4 mt-2 mb-1" th:text="${tipo.titolo}">Spesa</h1>
         <p class="text-body-secondary mb-3">
             <span th:text="${tipo.name() == 'ENTRATA'} ? 'Nel conto' : 'Dal conto'">Dal conto</span>
             <span th:text="${conto.nome}">Punto incontro</span> ·

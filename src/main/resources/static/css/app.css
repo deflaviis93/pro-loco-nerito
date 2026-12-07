@@ -52,7 +52,7 @@
 .serate details[open] summary { font-weight: 600; }
 
 /* Colori dei conti nei grafici (palette verificata per daltonismo, chiaro e scuro).
-   Seguono il conto: 1 punto incontro, 2 cassa, 3 banca */
+   Seguono il conto: 2 cassa, 3 banca (la 1 era il punto incontro, ora fuori dai conti) */
 :root {
     --serie-1: #257de0;
     --serie-2: #f47230;
@@ -119,21 +119,6 @@
 
 .card-conto { transition: border-color .15s; }
 .card-conto:hover { border-color: var(--bs-primary); }
-
-/* Metro: speso rispetto al disponibile. La parte vuota è un tono più chiaro dello stesso colore */
-.metro {
-    height: 8px;
-    border-radius: 4px;
-    background: var(--bs-primary-bg-subtle);
-    overflow: hidden;
-}
-.metro-pieno {
-    height: 100%;
-    border-radius: 4px;
-    background: var(--bs-primary);
-}
-.metro-sforato { background: var(--bs-danger-bg-subtle); }
-.metro-sforato .metro-pieno { background: var(--bs-danger); }
 
 .tabella-voci td { font-variant-numeric: tabular-nums; }
 

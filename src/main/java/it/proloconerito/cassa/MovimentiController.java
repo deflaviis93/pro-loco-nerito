@@ -42,7 +42,7 @@ public class MovimentiController {
         this.accesso = accesso;
     }
 
-    /** importo, data e a: proposte facoltative (per esempio il versamento dopo il conteggio di chiusura). */
+    /** importo, data e a: proposte facoltative. */
     @GetMapping
     public String form(@PathVariable long id, @PathVariable String tipo,
                        @RequestParam(required = false) BigDecimal importo,
@@ -50,8 +50,8 @@ public class MovimentiController {
                        @RequestParam(name = "a", required = false) Long contoA,
                        @AuthenticationPrincipal UtenteAutenticato utente, Model model) {
         Conto conto = accesso.daGestire(id, utente);
-        TipoMovimento t = tipo(tipo, conto);
-        MovimentoForm form = servizio.nuovoForm(conto, t);
+        TipoMovimento t = tipo(tipo);
+        MovimentoForm form = servizio.nuovoForm();
         if (importo != null && importo.signum() > 0) {
             form.setImporto(importo);
         }
@@ -70,7 +70,7 @@ public class MovimentiController {
                         @AuthenticationPrincipal UtenteAutenticato utente, Model model,
                         RedirectAttributes redirect) {
         Conto conto = accesso.daGestire(id, utente);
-        TipoMovimento t = tipo(tipo, conto);
+        TipoMovimento t = tipo(tipo);
         if (errori.hasErrors()) {
             return mostraForm(model, conto, t, form, List.of());
         }
@@ -101,10 +101,8 @@ public class MovimentiController {
         return "cassa/movimento";
     }
 
-    /** Nei conti con conteggio (punto incontro) entrate e spese non esistono: 404. */
-    private static TipoMovimento tipo(String percorso, Conto conto) {
+    private static TipoMovimento tipo(String percorso) {
         return TipoMovimento.perPercorso(percorso)
-                .filter(conto::ammette)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 }

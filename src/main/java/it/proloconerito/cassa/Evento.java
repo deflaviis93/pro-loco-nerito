@@ -3,9 +3,9 @@ package it.proloconerito.cassa;
 import java.time.LocalDate;
 
 /**
- * A cosa sono destinati i soldi. {@code vincolato}: fondo che si porta avanti negli anni
- * (quello che avanza resta all'evento). Archiviato quando non è {@code attivo}.
+ * Un evento della Pro Loco: le entrate e le spese registrate con l'evento dicono quanto
+ * ha incassato e quanto è costato. Archiviato quando non è {@code attivo}.
  */
-public record Evento(long id, String nome, boolean vincolato, LocalDate dataInizio, LocalDate dataFine,
+public record Evento(long id, String nome, LocalDate dataInizio, LocalDate dataFine,
                      String note, boolean attivo) {
 }

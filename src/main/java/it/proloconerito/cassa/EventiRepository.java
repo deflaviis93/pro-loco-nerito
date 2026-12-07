@@ -1,7 +1,6 @@
 package it.proloconerito.cassa;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -63,12 +62,11 @@ public class EventiRepository {
 
     public long inserisci(EventoForm form) {
         return jdbc.sql("""
-                INSERT INTO eventi (nome, vincolato, data_inizio, data_fine, note)
-                VALUES (:nome, :vincolato, :inizio, :fine, :note)
+                INSERT INTO eventi (nome, data_inizio, data_fine, note)
+                VALUES (:nome, :inizio, :fine, :note)
                 RETURNING id
                 """)
                 .param("nome", form.getNome())
-                .param("vincolato", form.isVincolato())
                 .param("inizio", form.getDataInizio())
                 .param("fine", form.getDataFine())
                 .param("note", form.getNote())
@@ -79,12 +77,11 @@ public class EventiRepository {
     public void aggiorna(long id, EventoForm form) {
         jdbc.sql("""
                 UPDATE eventi
-                   SET nome = :nome, vincolato = :vincolato, data_inizio = :inizio, data_fine = :fine,
+                   SET nome = :nome, data_inizio = :inizio, data_fine = :fine,
                        note = :note, attivo = :attivo
                  WHERE id = :id
                 """)
                 .param("nome", form.getNome())
-                .param("vincolato", form.isVincolato())
                 .param("inizio", form.getDataInizio())
                 .param("fine", form.getDataFine())
                 .param("note", form.getNote())
@@ -125,53 +122,38 @@ public class EventiRepository {
 
     /** Tutti gli eventi con i totali di sempre. */
     public List<EventoConTotali> conTotali() {
-        return tutti().stream().map(e -> new EventoConTotali(e, totali(e.id(), null))).toList();
+        return tutti().stream().map(e -> new EventoConTotali(e, totali(e.id()))).toList();
     }
 
-    /** Totali dell'evento fino alla data indicata compresa (null = fino a oggi e oltre). */
-    public Totali totali(long eventoId, LocalDate finoAl) {
-        return jdbc.sql("SELECT " + SOMME + " FROM movimenti m WHERE m.evento_id = :e"
-                        + " AND (CAST(:fino AS date) IS NULL OR m.data <= :fino)")
+    /** Totali di sempre dell'evento. */
+    public Totali totali(long eventoId) {
+        return jdbc.sql("SELECT " + SOMME + " FROM movimenti m WHERE m.evento_id = :e")
                 .param("e", eventoId)
-                .param("fino", finoAl)
                 .query(Totali.class)
                 .single();
     }
 
-    /** Totali per voce in un periodo, compresa la riga senza voce se ha movimenti. */
-    public List<TotaliVoce> totaliPerVoce(long eventoId, LocalDate da, LocalDate a) {
+    /** Totali per voce, compresa la riga senza voce se ha movimenti. */
+    public List<TotaliVoce> totaliPerVoce(long eventoId) {
         return jdbc.sql("""
                 SELECT m.voce_id, v.nome,
                 """ + SOMME + """
                 FROM movimenti m
                 LEFT JOIN voci_evento v ON v.id = m.voce_id
-                WHERE m.evento_id = :e AND m.data BETWEEN :da AND :a
+                WHERE m.evento_id = :e
                 GROUP BY m.voce_id, v.nome
                 ORDER BY v.nome NULLS LAST
                 """)
                 .param("e", eventoId)
-                .param("da", da)
-                .param("a", a)
                 .query(TotaliVoce.class)
                 .list();
     }
 
-    /** Data del primo movimento dell'evento. */
-    public Optional<LocalDate> primoMovimento(long eventoId) {
-        return jdbc.sql("SELECT min(data) FROM movimenti WHERE evento_id = :e")
-                .param("e", eventoId).query(LocalDate.class).optional();
-    }
-
-    public Optional<LocalDate> ultimoMovimento(long eventoId) {
-        return jdbc.sql("SELECT max(data) FROM movimenti WHERE evento_id = :e")
-                .param("e", eventoId).query(LocalDate.class).optional();
-    }
-
     /**
-     * Movimenti dell'evento in un periodo, visti dall'evento: positivi le entrate,
+     * Movimenti dell'evento, visti dall'evento: positivi le entrate,
      * negativi le uscite; nel contesto voce e conto.
      */
-    public List<MovimentiRepository.RigaMovimento> movimenti(long eventoId, LocalDate da, LocalDate a) {
+    public List<MovimentiRepository.RigaMovimento> movimenti(long eventoId) {
         return jdbc.sql("""
                 SELECT m.id, m.data,
                        CASE WHEN m.conto_da IS NULL THEN m.importo ELSE -m.importo END AS importo,
@@ -185,21 +167,11 @@ public class EventiRepository {
                 JOIN conti c ON c.id = COALESCE(m.conto_a, m.conto_da)
                 LEFT JOIN categorie cat ON cat.id = m.categoria_id
                 LEFT JOIN voci_evento v ON v.id = m.voce_id
-                WHERE m.evento_id = :e AND m.data BETWEEN :da AND :a
+                WHERE m.evento_id = :e
                 ORDER BY m.data, m.id
                 """)
                 .param("e", eventoId)
-                .param("da", da)
-                .param("a", a)
                 .query(MovimentiRepository.RigaMovimento.class)
                 .list();
-    }
-
-    /** Soldi vincolati: la somma dei saldi positivi dei fondi vincolati attivi. */
-    public BigDecimal vincolati() {
-        return attivi().stream()
-                .filter(Evento::vincolato)
-                .map(e -> totali(e.id(), null).saldo().max(BigDecimal.ZERO))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

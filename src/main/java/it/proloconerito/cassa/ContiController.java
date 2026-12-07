@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import it.proloconerito.sicurezza.UtenteAutenticato;
@@ -31,43 +33,36 @@ public class ContiController {
 
     private final ContiRepository conti;
     private final MovimentiRepository movimenti;
-    private final ConteggioService conteggi;
     private final AccessoConti accesso;
     private final CalendarioCassa calendario;
     private final Formato formato;
-    private final EventiRepository eventi;
 
-    public ContiController(ContiRepository conti, MovimentiRepository movimenti, ConteggioService conteggi,
-                           AccessoConti accesso, CalendarioCassa calendario, Formato formato,
-                           EventiRepository eventi) {
+    public ContiController(ContiRepository conti, MovimentiRepository movimenti, AccessoConti accesso,
+                           CalendarioCassa calendario, Formato formato) {
         this.formato = formato;
-        this.eventi = eventi;
         this.conti = conti;
         this.movimenti = movimenti;
-        this.conteggi = conteggi;
         this.accesso = accesso;
         this.calendario = calendario;
     }
 
-    /** Con un solo conto visibile (per esempio chi gestisce solo il punto incontro) si va dritti al conto. */
+    /** Con un solo conto visibile si va dritti al conto. */
     @GetMapping
     public String elenco(@AuthenticationPrincipal UtenteAutenticato utente, Model model) {
         List<Conto> tutti = conti.tutti();
         List<Conto> visibili = tutti.stream()
                 .filter(c -> accesso.puoVedere(c, utente))
                 .toList();
+        if (visibili.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
         if (visibili.size() == 1) {
             return "redirect:/cassa/conti/" + visibili.getFirst().id();
         }
-        int attiviInTutto = (int) tutti.stream().filter(Conto::attivo).count();
-        RiepilogoConti r = RiepilogoConti.di(visibili, attiviInTutto);
+        RiepilogoConti r = RiepilogoConti.di(visibili, tutti.size());
         model.addAttribute("r", r);
-        // Quanto del totale è destinato ai fondi vincolati (es. Natale): solo con la vista completa
-        if (r.completo()) {
-            model.addAttribute("vincolati", eventi.vincolati());
-        }
         // Testo del fumetto sui segmenti della barra (Thymeleaf non permette espressioni negli attributi data-*)
-        model.addAttribute("etichette", r.attivi().stream().collect(Collectors.toMap(Conto::id,
+        model.addAttribute("etichette", r.conti().stream().collect(Collectors.toMap(Conto::id,
                 c -> c.nome() + " · " + formato.euro(c.saldo()) + " (" + formato.percentuale(r.quota(c)) + ")")));
         return "cassa/conti";
     }
@@ -79,9 +74,6 @@ public class ContiController {
         model.addAttribute("conto", conto);
         model.addAttribute("puoGestire", accesso.puoGestire(conto, utente));
         model.addAttribute("estratto", estratto(conto, mese));
-        if (conto.conConteggio()) {
-            model.addAttribute("ultimoConteggio", conteggi.ultimo(id).orElse(null));
-        }
         return "cassa/conto";
     }
 
@@ -97,9 +89,6 @@ public class ContiController {
                                     BindingResult errori, @AuthenticationPrincipal UtenteAutenticato utente,
                                     Model model, RedirectAttributes redirect) {
         Conto conto = accesso.daGestire(id, utente);
-        if (conto.conConteggio() && form.getFondoCassa() == null) {
-            errori.rejectValue("fondoCassa", "obbligatorio", "Indica il fondo cassa (anche 0)");
-        }
         if (errori.hasErrors()) {
             return mostraImpostazioni(model, form, conto);
         }

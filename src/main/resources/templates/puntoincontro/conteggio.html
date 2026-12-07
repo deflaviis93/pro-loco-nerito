@@ -7,14 +7,14 @@
     <th:block th:replace="~{componenti :: menu}"></th:block>
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
-        <a th:href="@{/cassa/conti/{id}(id=${conto.id})}" class="small text-decoration-none">
-            <i class="bi bi-arrow-left"></i> <span th:text="${conto.nome}">Punto incontro</span></a>
+        <a th:href="@{/punto-incontro/{id}(id=${cassetto.id})}" class="small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> <span th:text="${cassetto.nome}">Punto incontro</span></a>
         <h1 class="h4 mt-2 mb-1">Conteggio di chiusura</h1>
         <p class="text-body-secondary mb-3">
-            Secondo le registrazioni nel cassetto ci sono
-            <strong th:text="${@formato.euro(conto.saldo)}">50,00 €</strong>
-            <span th:if="${ultimoConteggio}"> · ultimo conteggio
-                <span th:text="${@formato.data(ultimoConteggio.data)}">03/12/2026</span></span>
+            A inizio serata nel cassetto c'erano
+            <strong th:text="${@formato.euro(cassetto.contanti)}">50,00 €</strong>
+            <span th:if="${cassetto.ultimaSerata}"> · ultimo conteggio
+                <span th:text="${@formato.data(cassetto.ultimaSerata)}">03/12/2026</span></span>
         </p>
 
         <div class="alert alert-danger" th:if="${!problemi.isEmpty()}" role="alert">
@@ -23,8 +23,8 @@
             </ul>
         </div>
 
-        <form method="post" th:object="${dati}" th:action="@{/cassa/conti/{id}/conteggio/riepilogo(id=${conto.id})}" novalidate
-              th:attr="hx-post=@{/cassa/conti/{id}/conteggio/anteprima(id=${conto.id})}"
+        <form method="post" th:object="${dati}" th:action="@{/punto-incontro/{id}/conteggio/riepilogo(id=${cassetto.id})}" novalidate
+              th:attr="hx-post=@{/punto-incontro/{id}/conteggio/anteprima(id=${cassetto.id})}"
               hx-trigger="input changed delay:300ms from:.importo-conteggio" hx-target="#anteprima" hx-swap="outerHTML">
             <input type="hidden" th:field="*{clientUuid}">
 
@@ -34,7 +34,7 @@
                 <div class="invalid-feedback" th:errors="*{data}"></div>
             </div>
 
-            <h2 class="h6 mt-4">Contanti in cassa</h2>
+            <h2 class="h6 mt-4">Contanti nel cassetto</h2>
             <div class="row g-3 mb-3">
                 <div class="col-6">
                     <label for="banconote" class="form-label">Banconote (€)</label>
@@ -59,18 +59,10 @@
                         <span>Contato</span>
                         <span class="text-nowrap" th:text="${@formato.euro(c.contato)}">276,60 €</span>
                     </div>
-                    <div class="d-flex justify-content-between fw-semibold" th:unless="${c.ammanco()}">
-                        <span>Incasso</span>
-                        <span class="text-nowrap importo-entrata" th:text="${@formato.euroConSegno(c.incasso)}">+226,60 €</span>
-                    </div>
-                    <div class="d-flex justify-content-between fw-semibold" th:if="${c.ammanco()}">
-                        <span>Mancano</span>
-                        <span class="text-nowrap importo-uscita" th:text="${@formato.euroConSegno(c.differenza.negate())}">−8,60 €</span>
-                    </div>
-                    <div class="small text-body-secondary" th:if="${c.versamentoProposto.signum() > 0}">
-                        Dopo il conteggio: da spostare in cassa
-                        <span th:text="${@formato.euro(c.versamentoProposto)}">195,00 €</span>
-                        (banconote oltre il fondo di <span th:text="${@formato.euro(c.fondoCassa)}">40,00 €</span>)
+                    <div class="d-flex justify-content-between fw-semibold">
+                        <span th:text="${c.ammanco()} ? 'Mancano' : 'Incasso'">Incasso</span>
+                        <span class="text-nowrap" th:classappend="${c.ammanco()} ? 'importo-uscita' : 'importo-entrata'"
+                              th:text="${@formato.euroConSegno(c.incasso)}">+226,60 €</span>
                     </div>
                 </div>
             </div>

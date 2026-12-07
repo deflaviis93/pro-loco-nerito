@@ -1,7 +1,7 @@
 package it.proloconerito.cassa;
 
 import static it.proloconerito.cassa.CassaDiProva.INIZIO;
-import static it.proloconerito.cassa.CassaDiProva.PERMESSO_BAR;
+import static it.proloconerito.cassa.CassaDiProva.PERMESSO_ALTRO;
 import static it.proloconerito.cassa.CassaDiProva.PERMESSO_CASSA;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import it.proloconerito.TestcontainersConfiguration;
 import it.proloconerito.sicurezza.UtenteAutenticato;
 
-/** Pagine della cassa: permessi per conto e serata completa dal telefono. */
+/** Pagine della cassa: permessi per conto, movimenti mese per mese, eventi. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -70,25 +70,29 @@ class CassaWebTest {
     }
 
     @Test
-    void chiGestisceSoloIlPuntoIncontroArrivaDrittoAlSuoConto() throws Exception {
-        long puntoIncontro = fisso(Conto.PUNTO_INCONTRO);
-        mvc.perform(get("/cassa/conti").with(user(utente("CONTO_PUNTO_INCONTRO"))))
-                .andExpect(redirectedUrl("/cassa/conti/" + puntoIncontro));
-        mvc.perform(get("/cassa/conti/{id}", puntoIncontro).with(user(utente("CONTO_PUNTO_INCONTRO"))))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Conteggio di chiusura")));
+    void chiGestisceUnSoloContoArrivaDrittoAlSuoConto() throws Exception {
+        long banca = fisso(Conto.BANCA);
+        mvc.perform(get("/cassa/conti").with(user(utente("CONTO_BANCA"))))
+                .andExpect(redirectedUrl("/cassa/conti/" + banca));
     }
 
     @Test
     void ilPermessoDiUnContoNonDaAccessoAgliAltri() throws Exception {
-        var serale = user(utente("CONTO_PUNTO_INCONTRO"));
+        var bancario = user(utente("CONTO_BANCA"));
         long cassa = fisso(Conto.CASSA);
-        mvc.perform(get("/cassa/conti/{id}", cassa).with(serale)).andExpect(status().isForbidden());
-        mvc.perform(get("/cassa/conti/{id}/spesa", cassa).with(serale)).andExpect(status().isForbidden());
-        mvc.perform(get("/cassa/conti/{id}/impostazioni", cassa).with(serale)).andExpect(status().isForbidden());
-        mvc.perform(post("/cassa/conti/{id}/entrata", fisso(Conto.BANCA)).with(serale).with(csrf())
+        mvc.perform(get("/cassa/conti/{id}", cassa).with(bancario)).andExpect(status().isForbidden());
+        mvc.perform(get("/cassa/conti/{id}/spesa", cassa).with(bancario)).andExpect(status().isForbidden());
+        mvc.perform(get("/cassa/conti/{id}/impostazioni", cassa).with(bancario)).andExpect(status().isForbidden());
+        mvc.perform(post("/cassa/conti/{id}/entrata", cassa).with(bancario).with(csrf())
                         .param("importo", "10"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void chiHaSoloIlPuntoIncontroNonVedeIConti() throws Exception {
+        var serale = user(utente("PUNTO_INCONTRO"));
+        mvc.perform(get("/cassa/conti").with(serale)).andExpect(status().isForbidden());
+        mvc.perform(get("/cassa/conti/{id}", fisso(Conto.CASSA)).with(serale)).andExpect(status().isForbidden());
     }
 
     @Test
@@ -111,15 +115,14 @@ class CassaWebTest {
         mvc.perform(get("/cassa/conti").with(user(utente("CASSA_LETTURA"))))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("barra-quote")))
-                .andExpect(content().string(containsString("data-etichetta=\"Bar di prova")))
+                .andExpect(content().string(containsString("data-etichetta=\"Cassa di prova")))
                 .andExpect(content().string(containsString("Totale della Pro Loco")))
-                .andExpect(content().string(containsString("Punto incontro")))
                 .andExpect(content().string(containsString("/cassa/conti/" + fisso(Conto.BANCA))));
         // Chi vede solo alcuni conti vede il totale dei suoi
         mvc.perform(get("/cassa/conti").with(user(utente("CONTO_CASSA", "CONTO_BANCA"))))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Totale dei tuoi conti")))
-                .andExpect(content().string(not(containsString("/cassa/conti/" + fisso(Conto.PUNTO_INCONTRO) + "\""))));
+                .andExpect(content().string(not(containsString("Cassa di prova"))));
     }
 
     @Test
@@ -128,7 +131,7 @@ class CassaWebTest {
         String nome = "Natale " + UUID.randomUUID().toString().substring(0, 8);
 
         String modifica = mvc.perform(post("/eventi").with(tesoriere).with(csrf())
-                        .param("nome", nome).param("vincolato", "true"))
+                        .param("nome", nome))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
         assertThat(modifica).endsWith("/modifica");
@@ -140,7 +143,7 @@ class CassaWebTest {
                 .andExpect(content().string(containsString("Carretto bevande")));
 
         // Nel form della spesa l'evento e la sua voce si scelgono da un menu
-        long cassa = prova.nuovoConto("Cassa evento " + UUID.randomUUID(), PERMESSO_CASSA, "100.00", null);
+        long cassa = prova.nuovoConto("Cassa evento " + UUID.randomUUID(), PERMESSO_CASSA, "100.00");
         long eventoId = Long.parseLong(base.substring(base.lastIndexOf('/') + 1));
         long voceId = jdbc.sql("SELECT id FROM voci_evento WHERE evento_id = :e")
                 .param("e", eventoId).query(Long.class).single();
@@ -156,13 +159,13 @@ class CassaWebTest {
                         .param("descrizione", "Vin brulé"))
                 .andExpect(redirectedUrl("/cassa/conti/" + cassa));
 
-        // Pagina dell'evento: voce, movimento con il conto, barra della spesa
+        // Pagina dell'evento: voce, movimento con il conto, quanto è costato
         mvc.perform(get(base).with(tesoriere))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Vin brulé")))
                 .andExpect(content().string(containsString("Carretto bevande")))
                 .andExpect(content().string(containsString("−45,00 €")))
-                .andExpect(content().string(containsString("metro-sforato")));
+                .andExpect(content().string(containsString("Costo dell&#39;evento")));
         // Nel conto il movimento mostra evento e voce
         mvc.perform(get("/cassa/conti/{id}", cassa).with(tesoriere))
                 .andExpect(content().string(containsString(nome + " · Carretto bevande")));
@@ -178,15 +181,19 @@ class CassaWebTest {
         mvc.perform(get("/eventi/nuovo").with(lettore)).andExpect(status().isForbidden());
         mvc.perform(post("/eventi").with(lettore).with(csrf()).param("nome", "Intruso")).andExpect(status().isForbidden());
 
-        var serale = user(utente("CONTO_PUNTO_INCONTRO"));
+        var serale = user(utente("PUNTO_INCONTRO"));
         mvc.perform(get("/eventi").with(serale)).andExpect(status().isForbidden());
         mvc.perform(get("/").with(serale)).andExpect(content().string(not(containsString("/eventi"))));
     }
 
     @Test
     void ilMenuMostraIContiSoloAChiNeHaIlPermesso() throws Exception {
-        mvc.perform(get("/").with(user(utente("CONTO_PUNTO_INCONTRO"))))
+        mvc.perform(get("/").with(user(utente("CONTO_CASSA"))))
                 .andExpect(content().string(containsString("/cassa/conti")));
+        // Chi conta le serate vede il punto incontro, non i conti
+        mvc.perform(get("/").with(user(utente("PUNTO_INCONTRO"))))
+                .andExpect(content().string(containsString("/punto-incontro")))
+                .andExpect(content().string(not(containsString("/cassa/conti"))));
         mvc.perform(get("/").with(user(utente("DOCUMENTI_LETTURA"))))
                 .andExpect(content().string(not(containsString("/cassa/conti"))));
         mvc.perform(get("/cassa/conti/{id}", fisso(Conto.CASSA)).with(user(utente("DOCUMENTI_LETTURA"))))
@@ -194,119 +201,35 @@ class CassaWebTest {
     }
 
     @Test
-    void ilFondoCassaEObbligatorioSulContoConConteggio() throws Exception {
-        long bar = prova.nuovaCoppia("0").puntoIncontro();
-        mvc.perform(post("/cassa/conti/{id}/impostazioni", bar).with(user(utente(PERMESSO_BAR))).with(csrf())
-                        .param("nome", "Bar rinominato " + UUID.randomUUID())
-                        .param("saldoIniziale", "0")
-                        .param("dataSaldoIniziale", INIZIO.toString()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Indica il fondo cassa")));
-
-        mvc.perform(post("/cassa/conti/{id}/impostazioni", bar).with(user(utente(PERMESSO_BAR))).with(csrf())
-                        .param("nome", "Bar rinominato " + UUID.randomUUID())
-                        .param("saldoIniziale", "0")
-                        .param("dataSaldoIniziale", INIZIO.toString())
-                        .param("fondoCassa", "30"))
-                .andExpect(redirectedUrl("/cassa/conti/" + bar));
-        assertThat(prova.conto(bar).fondoCassa()).isEqualByComparingTo("30");
-    }
-
-    @Test
-    void serataDalTelefonoConteggioEVersamentoProposto() throws Exception {
-        var coppia = prova.nuovaCoppia("44.00");
-        var serale = user(utente(PERMESSO_BAR));
-        String base = "/cassa/conti/" + coppia.puntoIncontro();
-        String serata = INIZIO.plusDays(1).toString();
-
-        // Nel punto incontro niente entrate e spese a mano
-        mvc.perform(get(base).with(serale))
-                .andExpect(content().string(containsString("Sposta in cassa")))
-                .andExpect(content().string(not(containsString(base + "/spesa"))));
-        mvc.perform(get(base + "/spesa").with(serale)).andExpect(status().isNotFound());
-        mvc.perform(get(base + "/entrata").with(serale)).andExpect(status().isNotFound());
-
-        // Anteprima HTMX mentre si scrive
-        mvc.perform(post(base + "/conteggio/anteprima").with(serale).with(csrf())
-                        .param("banconote", "235.00")
-                        .param("monete", "41.60"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("+232,60 €")))
-                .andExpect(content().string(containsString("195,00 €")));
-
-        // Riepilogo prima di salvare: ancora nulla di registrato
-        String uuid = UUID.randomUUID().toString();
-        mvc.perform(get(base + "/conteggio").with(serale)).andExpect(status().isOk());
-        mvc.perform(post(base + "/conteggio/riepilogo").with(serale).with(csrf())
-                        .param("clientUuid", uuid)
-                        .param("data", serata)
-                        .param("banconote", "235")
-                        .param("monete", "41.60")
-                        .param("note", ""))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Conferma il conteggio")))
-                .andExpect(content().string(containsString("Incasso bar")))
-                .andExpect(content().string(containsString("+232,60 €")));
-        assertThat(prova.saldo(coppia.puntoIncontro())).isEqualByComparingTo("44.00");
-
-        // "Modifica" torna al form con i dati inseriti
-        mvc.perform(post(base + "/conteggio/modifica").with(serale).with(csrf())
-                        .param("clientUuid", uuid)
-                        .param("data", serata)
-                        .param("banconote", "235")
-                        .param("monete", "41.60"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("value=\"41.60\"")));
-
-        // Conferma: si passa al giroconto con il versamento già proposto
-        String giroconto = mvc.perform(post(base + "/conteggio").with(serale).with(csrf())
-                        .param("clientUuid", uuid)
-                        .param("data", serata)
-                        .param("banconote", "235.00")
-                        .param("monete", "41.60")
-                        .param("note", ""))
-                .andExpect(status().is3xxRedirection())
-                .andReturn().getResponse().getRedirectedUrl();
-        assertThat(giroconto).startsWith(base + "/giroconto?importo=195.00&data=" + serata);
-        assertThat(prova.saldo(coppia.puntoIncontro())).isEqualByComparingTo("276.60");
-
-        mvc.perform(get(giroconto).with(serale))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("value=\"195.00\"")));
-        mvc.perform(post(base + "/giroconto").with(serale).with(csrf())
-                        .param("clientUuid", UUID.randomUUID().toString())
-                        .param("data", serata)
-                        .param("importo", "195.00")
-                        .param("contoA", String.valueOf(coppia.cassa())))
-                .andExpect(redirectedUrl(base));
-
-        assertThat(prova.saldo(coppia.puntoIncontro())).isEqualByComparingTo("81.60");
-        assertThat(prova.saldo(coppia.cassa())).isEqualByComparingTo("195.00");
-        // Il mese della serata: una riga con incasso, spostamento in cassa e quanto resta
-        mvc.perform(get(base).param("mese", YearMonth.from(INIZIO.plusDays(1)).toString()).with(serale))
-                .andExpect(content().string(containsString("+232,60 €")))
-                .andExpect(content().string(containsString("−195,00 €")))
-                .andExpect(content().string(containsString("81,60 €")))
-                .andExpect(content().string(containsString("Verso Cassa di prova")));
-    }
-
-    @Test
     void ilContoCheRiceveIlGirocontoNonServeGestirlo() throws Exception {
-        // Chi ha solo il permesso della cassa di prova non può spostare soldi dal bar
+        // Chi ha solo il permesso dell'altro conto non può spostare soldi dalla cassa
         var coppia = prova.nuovaCoppia("50.00");
-        mvc.perform(post("/cassa/conti/{id}/giroconto", coppia.puntoIncontro())
+        mvc.perform(post("/cassa/conti/{id}/giroconto", coppia.cassa())
+                        .with(user(utente(PERMESSO_ALTRO))).with(csrf())
+                        .param("clientUuid", UUID.randomUUID().toString())
+                        .param("data", INIZIO.plusDays(1).toString())
+                        .param("importo", "10.00")
+                        .param("contoA", String.valueOf(coppia.altro())))
+                .andExpect(status().isForbidden());
+        assertThat(prova.saldo(coppia.cassa())).isEqualByComparingTo("50.00");
+
+        // Con il permesso della cassa sì: il giroconto si vede in tutti e due i conti
+        mvc.perform(post("/cassa/conti/{id}/giroconto", coppia.cassa())
                         .with(user(utente(PERMESSO_CASSA))).with(csrf())
                         .param("clientUuid", UUID.randomUUID().toString())
                         .param("data", INIZIO.plusDays(1).toString())
                         .param("importo", "10.00")
-                        .param("contoA", String.valueOf(coppia.cassa())))
-                .andExpect(status().isForbidden());
-        assertThat(prova.saldo(coppia.puntoIncontro())).isEqualByComparingTo("50.00");
+                        .param("contoA", String.valueOf(coppia.altro())))
+                .andExpect(redirectedUrl("/cassa/conti/" + coppia.cassa()));
+        assertThat(prova.saldo(coppia.altro())).isEqualByComparingTo("10.00");
+        mvc.perform(get("/cassa/conti/{id}", coppia.altro()).param("mese", YearMonth.from(INIZIO.plusDays(1)).toString())
+                        .with(user(utente(PERMESSO_ALTRO))))
+                .andExpect(content().string(containsString("Da Cassa di prova")));
     }
 
     @Test
     void iMovimentiSiVedonoMesePerMese() throws Exception {
-        long cassa = prova.nuovoConto("Cassa del mese " + UUID.randomUUID(), PERMESSO_CASSA, "100.00", null);
+        long cassa = prova.nuovoConto("Cassa del mese " + UUID.randomUUID(), PERMESSO_CASSA, "100.00");
         var cassiere = user(utente(PERMESSO_CASSA));
         String base = "/cassa/conti/" + cassa;
         LocalDate giorno = INIZIO.plusDays(1);
@@ -328,27 +251,8 @@ class CassaWebTest {
     }
 
     @Test
-    void leBanconoteDevonoEssereMultipliDi5() throws Exception {
-        long bar = prova.nuovaCoppia("0").puntoIncontro();
-        mvc.perform(post("/cassa/conti/{id}/conteggio/riepilogo", bar).with(user(utente(PERMESSO_BAR))).with(csrf())
-                        .param("clientUuid", UUID.randomUUID().toString())
-                        .param("data", INIZIO.plusDays(1).toString())
-                        .param("banconote", "52")
-                        .param("monete", "1.30"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("multiplo di 5")))
-                .andExpect(content().string(not(containsString("Conferma il conteggio"))));
-    }
-
-    @Test
     void datiMancantiTornanoAlFormConGliErrori() throws Exception {
-        long bar = prova.nuovaCoppia("0").puntoIncontro();
-        mvc.perform(post("/cassa/conti/{id}/conteggio/riepilogo", bar).with(user(utente(PERMESSO_BAR))).with(csrf())
-                        .param("clientUuid", UUID.randomUUID().toString())
-                        .param("data", INIZIO.plusDays(1).toString()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Inserisci il totale delle banconote")));
-        long cassa = prova.nuovoConto("Altra cassa " + UUID.randomUUID(), PERMESSO_CASSA, "0", null);
+        long cassa = prova.nuovoConto("Altra cassa " + UUID.randomUUID(), PERMESSO_CASSA, "0");
         mvc.perform(post("/cassa/conti/{id}/spesa", cassa).with(user(utente(PERMESSO_CASSA))).with(csrf())
                         .param("clientUuid", UUID.randomUUID().toString())
                         .param("data", INIZIO.plusDays(1).toString())

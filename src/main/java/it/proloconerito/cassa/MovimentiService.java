@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Entrate, spese e giroconti registrati dalla pagina di un conto.
- * Il database ricontrolla coerenza della categoria, conti attivi e date (V2__cassa.sql).
+ * Il database ricontrolla coerenza della categoria e date (V2__cassa.sql, V6).
  */
 @Service
 public class MovimentiService {
@@ -38,30 +38,22 @@ public class MovimentiService {
         return Destinazioni.di(eventi.attivi(), eventi.vociAttive());
     }
 
-    /** Form vuoto: nuovo identificativo e data proposta; dal punto incontro il giroconto va in cassa. */
-    public MovimentoForm nuovoForm(Conto conto, TipoMovimento tipo) {
+    /** Form vuoto: nuovo identificativo e data di oggi. */
+    public MovimentoForm nuovoForm() {
         var form = new MovimentoForm();
         form.setClientUuid(UUID.randomUUID());
-        form.setData(calendario.proposta(conto));
-        if (tipo == TipoMovimento.GIROCONTO && conto.conConteggio()) {
-            // Dal punto incontro i soldi vanno di solito in cassa
-            conti.perCodice(Conto.CASSA).ifPresent(c -> form.setContoA(c.id()));
-        }
+        form.setData(calendario.oggi());
         return form;
     }
 
     /** Conti che possono ricevere un giroconto da questo. */
     public List<Conto> destinazioni(Conto conto) {
-        return conti.tutti().stream().filter(c -> c.attivo() && c.id() != conto.id()).toList();
+        return conti.tutti().stream().filter(c -> c.id() != conto.id()).toList();
     }
 
     /** Controlli che dipendono dai dati (quelli sui singoli campi sono nelle annotazioni del form). */
     public List<String> controlla(Conto conto, TipoMovimento tipo, MovimentoForm form) {
         List<String> problemi = new ArrayList<>();
-        if (!conto.ammette(tipo)) {
-            problemi.add("In questo conto entrate e spese risultano dal conteggio di chiusura.");
-            return problemi;
-        }
         if (form.getData() != null) {
             if (form.getData().isAfter(calendario.oggi())) {
                 problemi.add("La data non può essere nel futuro.");
@@ -125,6 +117,6 @@ public class MovimentiService {
         Long evento = tipo == TipoMovimento.GIROCONTO ? null : form.eventoId();
         Long voce = tipo == TipoMovimento.GIROCONTO ? null : form.voceId();
         movimenti.inserisci(form.getClientUuid(), form.getData(), form.getImporto(), contoDa, contoA,
-                categoria, evento, voce, form.getDescrizione(), null, utenteId);
+                categoria, evento, voce, form.getDescrizione(), utenteId);
     }
 }

@@ -18,9 +18,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import it.proloconerito.archivio.ArchivioNonDisponibile;
+import it.proloconerito.archivio.FileRicevuto;
 import it.proloconerito.sicurezza.UtenteAutenticato;
 import it.proloconerito.web.ErroriDatabase;
 
@@ -64,13 +67,17 @@ public class MovimentiController {
         return mostraForm(model, conto, t, form, List.of());
     }
 
+    /** file: le pagine del giustificativo (facoltative; le foto arrivano già compresse dal browser). */
     @PostMapping
     public String salva(@PathVariable long id, @PathVariable String tipo,
                         @Validated @ModelAttribute("form") MovimentoForm form, BindingResult errori,
+                        @RequestParam(name = "file", required = false) List<MultipartFile> file,
                         @AuthenticationPrincipal UtenteAutenticato utente, Model model,
                         RedirectAttributes redirect) {
         Conto conto = accesso.daGestire(id, utente);
         TipoMovimento t = tipo(tipo);
+        // Il browser non rimette i file scelti in una pagina ricaricata: va detto
+        model.addAttribute("fileDaRiscegliere", !GiustificativiService.scelti(file).isEmpty());
         if (errori.hasErrors()) {
             return mostraForm(model, conto, t, form, List.of());
         }
@@ -78,14 +85,17 @@ public class MovimentiController {
         if (!problemi.isEmpty()) {
             return mostraForm(model, conto, t, form, problemi);
         }
+        MovimentiService.Esito esito;
         try {
-            servizio.registra(conto, t, form, utente.getId());
-        } catch (RegistrazioneNonValida e) {
+            esito = servizio.registra(conto, t, form, utente.getId(), file);
+        } catch (RegistrazioneNonValida | FileRicevuto.NonValido | ArchivioNonDisponibile e) {
             return mostraForm(model, conto, t, form, List.of(e.getMessage()));
         } catch (DataAccessException e) {
             return mostraForm(model, conto, t, form, List.of(ErroriDatabase.messaggio(e)));
         }
-        redirect.addFlashAttribute("messaggio", t.getConferma());
+        redirect.addFlashAttribute("messaggio", esito.numeroProg() == null
+                ? t.getConferma()
+                : t.getConferma() + " Scrivi il numero " + esito.numeroProg() + " sull'originale cartaceo.");
         return "redirect:/cassa/conti/" + id;
     }
 
@@ -98,6 +108,8 @@ public class MovimentiController {
         model.addAttribute("categorie", categorie.selezionabili(tipo));
         model.addAttribute("destinazioni", tipo == TipoMovimento.GIROCONTO ? servizio.destinazioni(conto) : List.of());
         model.addAttribute("eventi", tipo == TipoMovimento.GIROCONTO ? null : servizio.destinazioni());
+        model.addAttribute("dimensioneMassima", GiustificativiService.DIMENSIONE_MASSIMA);
+        model.addAttribute("pagineMassime", GiustificativiService.PAGINE_MASSIME);
         return "cassa/movimento";
     }
 

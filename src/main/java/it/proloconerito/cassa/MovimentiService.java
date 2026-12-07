@@ -7,11 +7,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
+
+import it.proloconerito.cassa.GiustificativiRepository.FileCaricato;
 
 /**
  * Entrate, spese e giroconti registrati dalla pagina di un conto.
  * Il database ricontrolla coerenza della categoria e date (V2__cassa.sql, V6).
+ * Entrate e spese possono avere subito un giustificativo (foto o PDF, facoltativo).
  */
 @Service
 public class MovimentiService {
@@ -23,14 +27,31 @@ public class MovimentiService {
     private final ContiRepository conti;
     private final CalendarioCassa calendario;
     private final EventiRepository eventi;
+    private final GiustificativiService giustificativi;
+    private final GiustificativiRepository giustificativiRepository;
+    private final TransactionTemplate transazione;
+
+    /**
+     * Esito della registrazione.
+     *
+     * @param movimentoId null se il form era già stato inviato (stesso client_uuid): niente di nuovo
+     * @param numeroProg  numero del giustificativo da scrivere sulla carta, null se senza
+     */
+    public record Esito(Long movimentoId, Long numeroProg) {
+    }
 
     public MovimentiService(MovimentiRepository movimenti, CategorieRepository categorie,
-                            ContiRepository conti, CalendarioCassa calendario, EventiRepository eventi) {
+                            ContiRepository conti, CalendarioCassa calendario, EventiRepository eventi,
+                            GiustificativiService giustificativi, GiustificativiRepository giustificativiRepository,
+                            TransactionTemplate transazione) {
         this.movimenti = movimenti;
         this.categorie = categorie;
         this.conti = conti;
         this.calendario = calendario;
         this.eventi = eventi;
+        this.giustificativi = giustificativi;
+        this.giustificativiRepository = giustificativiRepository;
+        this.transazione = transazione;
     }
 
     /** Eventi attivi e loro voci, per entrate e spese. */
@@ -101,12 +122,38 @@ public class MovimentiService {
                 : Optional.of("L'evento o la voce scelti non sono più disponibili.");
     }
 
-    @Transactional
-    public void registra(Conto conto, TipoMovimento tipo, MovimentoForm form, long utenteId) {
+    public Esito registra(Conto conto, TipoMovimento tipo, MovimentoForm form, long utenteId) {
+        return registra(conto, tipo, form, utenteId, List.of());
+    }
+
+    /**
+     * Registra il movimento e, se ci sono file (non per i giroconti), il suo giustificativo.
+     * Le pagine si controllano e si salvano nell'archivio prima; movimento e giustificativo
+     * entrano nel database insieme. Se qualcosa va storto, i file salvati si tolgono.
+     *
+     * @throws it.proloconerito.archivio.FileRicevuto.NonValido se un file non va bene (non si registra niente)
+     */
+    public Esito registra(Conto conto, TipoMovimento tipo, MovimentoForm form, long utenteId,
+                          List<MultipartFile> file) {
         List<String> problemi = controlla(conto, tipo, form);
         if (!problemi.isEmpty()) {
             throw new RegistrazioneNonValida(String.join(" ", problemi));
         }
+        List<FileCaricato> pagine = tipo == TipoMovimento.GIROCONTO ? List.of() : giustificativi.salvaNellArchivio(file);
+        try {
+            Esito esito = transazione.execute(stato -> inserisci(conto, tipo, form, utenteId, pagine));
+            if (esito.movimentoId() == null) {
+                giustificativi.eliminaDallArchivio(pagine);
+            }
+            return esito;
+        } catch (RuntimeException e) {
+            giustificativi.eliminaDallArchivio(pagine);
+            throw e;
+        }
+    }
+
+    private Esito inserisci(Conto conto, TipoMovimento tipo, MovimentoForm form, long utenteId,
+                            List<FileCaricato> pagine) {
         Long contoDa = tipo == TipoMovimento.ENTRATA ? null : conto.id();
         Long contoA = switch (tipo) {
             case ENTRATA -> conto.id();
@@ -116,7 +163,12 @@ public class MovimentiService {
         Long categoria = tipo == TipoMovimento.GIROCONTO ? null : form.getCategoriaId();
         Long evento = tipo == TipoMovimento.GIROCONTO ? null : form.eventoId();
         Long voce = tipo == TipoMovimento.GIROCONTO ? null : form.voceId();
-        movimenti.inserisci(form.getClientUuid(), form.getData(), form.getImporto(), contoDa, contoA,
-                categoria, evento, voce, form.getDescrizione(), utenteId);
+        Optional<Long> id = movimenti.inserisci(form.getClientUuid(), form.getData(), form.getImporto(), contoDa,
+                contoA, categoria, evento, voce, form.getDescrizione(), utenteId);
+        if (id.isEmpty()) {
+            return new Esito(null, null);
+        }
+        Long numero = pagine.isEmpty() ? null : giustificativiRepository.inserisci(id.get(), utenteId, pagine);
+        return new Esito(id.get(), numero);
     }
 }

@@ -2,7 +2,9 @@ package it.proloconerito.cassa;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -15,11 +17,12 @@ public class MovimentiRepository {
      * Un movimento visto da un conto: importo positivo se entra nel conto, negativo se esce.
      * {@code diEntrata}: entrata (o storno di un'entrata); {@code contesto}: dove si colloca
      * (nei conti evento e voce, negli eventi voce e conto); {@code stornato}: è uno storno o è
-     * stato stornato (si mostra barrato).
+     * stato stornato (si mostra barrato); {@code giustificativi}: quanti ne ha (non annullati);
+     * {@code daCompletare}: spesa senza giustificativo e senza motivo.
      */
     public record RigaMovimento(long id, LocalDate data, BigDecimal importo, boolean giroconto,
                                 boolean diEntrata, String categoria, String descrizione, String altroConto,
-                                String contesto, boolean stornato) {
+                                String contesto, boolean stornato, int giustificativi, boolean daCompletare) {
 
         /** Riga principale: per i giroconti l'altro conto, altrimenti la descrizione o la categoria. */
         public String titolo() {
@@ -54,17 +57,126 @@ public class MovimentiRepository {
         this.jdbc = jdbc;
     }
 
+    /** Colonne giustificativi e da_completare di RigaMovimento (alias m per movimenti). */
+    static final String COLONNE_GIUSTIFICATIVI = """
+            (SELECT count(*) FROM giustificativi g WHERE g.movimento_id = m.id AND g.annullato_il IS NULL)
+                AS giustificativi,
+            EXISTS (SELECT 1 FROM v_uscite_da_completare u WHERE u.id = m.id) AS da_completare
+            """;
+
     /**
-     * Entrata (contoDa null), uscita (contoA null) o giroconto. Un client_uuid già
-     * usato (doppio invio dello stesso form) non registra nulla: restituisce false.
+     * Un movimento con tutti i dati per la sua pagina. {@code contoDa}/{@code contoA}: nomi
+     * (null se mancano); {@code stornato}: ha uno storno.
      */
-    public boolean inserisci(UUID clientUuid, LocalDate data, BigDecimal importo, Long contoDa, Long contoA,
+    public record DettaglioMovimento(long id, LocalDate data, BigDecimal importo, Long contoDaId, String contoDa,
+                                     Long contoAId, String contoA, String categoria, String evento, String voce,
+                                     String descrizione, String motivoSenzaDocumento, Long stornoDi,
+                                     boolean stornato, String registratoDa, OffsetDateTime registratoIl,
+                                     boolean daCompletare) {
+
+        public boolean giroconto() {
+            return contoDaId != null && contoAId != null;
+        }
+
+        public boolean entrata() {
+            return contoDaId == null;
+        }
+
+        public boolean spesa() {
+            return contoAId == null;
+        }
+
+        public boolean storno() {
+            return stornoDi != null;
+        }
+
+        /** Positivo se entrano soldi (entrata), negativo se escono (spesa); gli storni al contrario. */
+        public BigDecimal importoConSegno() {
+            return entrata() || giroconto() ? importo : importo.negate();
+        }
+
+        /** Il conto da cui si registra il movimento: quello di uscita, per le entrate quello di arrivo. */
+        public long contoPrincipaleId() {
+            return contoDaId != null ? contoDaId : contoAId;
+        }
+
+        /** Si possono allegare giustificativi: entrate e spese, non giroconti né storni. */
+        public boolean ammetteGiustificativi() {
+            return !giroconto() && !storno();
+        }
+
+        public String titolo() {
+            if (giroconto()) {
+                return "Giroconto";
+            }
+            return descrizione != null ? descrizione : categoria;
+        }
+    }
+
+    public Optional<DettaglioMovimento> dettaglio(long id) {
+        return jdbc.sql("""
+                SELECT m.id, m.data, m.importo, m.conto_da AS conto_da_id, cd.nome AS conto_da,
+                       m.conto_a AS conto_a_id, ca.nome AS conto_a, cat.nome AS categoria,
+                       ev.nome AS evento, vo.nome AS voce, m.descrizione, m.motivo_senza_documento,
+                       m.storno_di, EXISTS (SELECT 1 FROM movimenti s WHERE s.storno_di = m.id) AS stornato,
+                       btrim(u.nome || ' ' || u.cognome) AS registrato_da, m.registrato_il,
+                       EXISTS (SELECT 1 FROM v_uscite_da_completare d WHERE d.id = m.id) AS da_completare
+                FROM movimenti m
+                JOIN utenti u ON u.id = m.registrato_da
+                LEFT JOIN conti cd ON cd.id = m.conto_da
+                LEFT JOIN conti ca ON ca.id = m.conto_a
+                LEFT JOIN categorie cat ON cat.id = m.categoria_id
+                LEFT JOIN eventi ev ON ev.id = m.evento_id
+                LEFT JOIN voci_evento vo ON vo.id = m.voce_id
+                WHERE m.id = :id
+                """)
+                .param("id", id)
+                .query(DettaglioMovimento.class)
+                .optional();
+    }
+
+    /** Motivo per cui una spesa non ha giustificativo (null lo toglie). */
+    public void impostaMotivoSenzaDocumento(long id, String motivo) {
+        jdbc.sql("UPDATE movimenti SET motivo_senza_documento = :motivo WHERE id = :id")
+                .param("motivo", motivo).param("id", id).update();
+    }
+
+    /** Le spese del conto ancora senza giustificativo e senza motivo, dalla più recente. */
+    public List<RigaMovimento> daCompletare(long contoId) {
+        return jdbc.sql("""
+                SELECT m.id, m.data, -m.importo AS importo, false AS giroconto, false AS di_entrata,
+                       cat.nome AS categoria, m.descrizione, NULL AS altro_conto,
+                       concat_ws(' · ', ev.nome, vo.nome) AS contesto, false AS stornato,
+                       0 AS giustificativi, true AS da_completare
+                FROM v_uscite_da_completare m
+                LEFT JOIN categorie cat ON cat.id = m.categoria_id
+                LEFT JOIN eventi ev ON ev.id = m.evento_id
+                LEFT JOIN voci_evento vo ON vo.id = m.voce_id
+                WHERE m.conto_da = :conto
+                ORDER BY m.data DESC, m.id DESC
+                """)
+                .param("conto", contoId)
+                .query(RigaMovimento.class)
+                .list();
+    }
+
+    public int quantiDaCompletare(long contoId) {
+        return jdbc.sql("SELECT count(*) FROM v_uscite_da_completare WHERE conto_da = :conto")
+                .param("conto", contoId).query(Integer.class).single();
+    }
+
+    /**
+     * Entrata (contoDa null), uscita (contoA null) o giroconto; restituisce l'id. Un client_uuid
+     * già usato (doppio invio dello stesso form) non registra nulla: restituisce vuoto.
+     */
+    public Optional<Long> inserisci(UUID clientUuid, LocalDate data, BigDecimal importo, Long contoDa, Long contoA,
                              Long categoriaId, Long eventoId, Long voceId, String descrizione, long utenteId) {
         return jdbc.sql("""
                 INSERT INTO movimenti (client_uuid, data, importo, conto_da, conto_a, categoria_id, evento_id,
                                        voce_id, descrizione, registrato_da)
                 VALUES (:uuid, :data, :importo, :contoDa, :contoA, :categoria, :evento, :voce, :descrizione, :utente)
                 ON CONFLICT (client_uuid) DO NOTHING
+                RETURNING id
                 """)
                 .param("uuid", clientUuid != null ? clientUuid : UUID.randomUUID())
                 .param("data", data)
@@ -76,7 +188,8 @@ public class MovimentiRepository {
                 .param("voce", voceId)
                 .param("descrizione", descrizione)
                 .param("utente", utenteId)
-                .update() == 1;
+                .query(Long.class)
+                .optional();
     }
 
     /** I movimenti di un conto con data tra da e a (inclusi), in ordine di registrazione. */
@@ -89,7 +202,8 @@ public class MovimentiRepository {
                        cat.nome AS categoria, m.descrizione,
                        altro.nome AS altro_conto,
                        concat_ws(' · ', ev.nome, vo.nome) AS contesto,
-                       m.storno_di IS NOT NULL OR EXISTS (SELECT 1 FROM movimenti s WHERE s.storno_di = m.id) AS stornato
+                       m.storno_di IS NOT NULL OR EXISTS (SELECT 1 FROM movimenti s WHERE s.storno_di = m.id) AS stornato,
+                """ + COLONNE_GIUSTIFICATIVI + """
                 FROM movimenti m
                 LEFT JOIN categorie cat ON cat.id = m.categoria_id
                 LEFT JOIN conti altro ON altro.id = CASE WHEN m.conto_a = :conto THEN m.conto_da ELSE m.conto_a END

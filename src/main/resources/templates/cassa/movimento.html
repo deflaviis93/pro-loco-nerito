@@ -23,7 +23,7 @@
             </ul>
         </div>
 
-        <form method="post" th:object="${form}" novalidate
+        <form method="post" th:object="${form}" novalidate enctype="multipart/form-data"
               th:action="@{/cassa/conti/{id}/{tipo}(id=${conto.id},tipo=${tipo.percorso})}">
             <input type="hidden" th:field="*{clientUuid}">
 
@@ -74,8 +74,15 @@
                 <label for="descrizione" class="form-label">Descrizione</label>
                 <input type="text" class="form-control" maxlength="200" th:field="*{descrizione}"
                        th:errorclass="is-invalid"
-                       th:placeholder="${tipo.name() == 'SPESA'} ? 'Es. ghiaccio' : ''">
+                       th:placeholder="${tipo.name() == 'SPESA'} ? 'Es. bolletta luce' : ''">
                 <div class="invalid-feedback" th:errors="*{descrizione}"></div>
+            </div>
+
+            <!-- Scontrino, fattura o ricevuta: facoltativo, si può aggiungere anche dopo -->
+            <div class="mb-4" th:if="${tipo.name() != 'GIROCONTO'}">
+                <th:block th:replace="~{componenti :: scelta-giustificativo(${dimensioneMassima}, ${pagineMassime})}"></th:block>
+                <div class="alert alert-warning small mt-2 mb-0" th:if="${fileDaRiscegliere}">
+                    Le foto scelte prima non sono state salvate: sceglile di nuovo.</div>
             </div>
 
             <button type="submit" class="btn btn-primary btn-lg w-100">Salva</button>

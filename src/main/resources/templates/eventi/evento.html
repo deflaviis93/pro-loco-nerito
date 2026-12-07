@@ -64,7 +64,7 @@
             <h3 class="small text-uppercase text-body-secondary fw-semibold border-bottom pb-1 mb-1"
                 th:text="${@formato.giorno(g.data)}">venerdì 4 dicembre</h3>
             <ul class="list-unstyled mb-0">
-                <th:block th:each="m : ${g.movimenti}"><li th:replace="~{componenti :: movimento(${m})}"></li></th:block>
+                <th:block th:each="m : ${g.movimenti}"><li th:replace="~{componenti :: movimento(${m}, ${#authorization.expression('hasAuthority(''CASSA_LETTURA'')')})}"></li></th:block>
             </ul>
         </section>
     </main>

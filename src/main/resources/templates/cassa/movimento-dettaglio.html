@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head(${m.titolo()})}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="@{/cassa/conti/{id}(id=${conto.id},mese=${mese})}" class="small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> <span th:text="${conto.nome}">Cassa</span></a>
+        <div class="d-flex align-items-baseline justify-content-between gap-2 mt-2 mb-1">
+            <h1 class="h4 mb-0 text-break" th:text="${m.titolo()}">Bolletta luce</h1>
+            <span class="fs-4 fw-semibold text-nowrap"
+                  th:classappend="${m.giroconto()} ? 'importo-giroconto' : (${m.importoConSegno().signum() > 0} ? 'importo-entrata' : 'importo-uscita')"
+                  th:text="${m.giroconto()} ? ${@formato.euro(m.importo)} : ${@formato.euroConSegno(m.importoConSegno())}">−120,00 €</span>
+        </div>
+        <div class="mb-3">
+            <span class="badge text-bg-light"
+                  th:text="${m.giroconto()} ? 'Giroconto' : (${m.entrata()} ? 'Entrata' : 'Spesa')">Spesa</span>
+            <span th:if="${m.storno()}" class="badge text-bg-secondary">storno</span>
+            <span th:if="${m.stornato}" class="badge text-bg-secondary">stornato</span>
+        </div>
+        <div th:replace="~{componenti :: messaggi}"></div>
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <dl class="row small mb-4">
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Data</dt>
+            <dd class="col-7 col-sm-8" th:text="${@formato.data(m.data)}">04/12/2026</dd>
+            <th:block th:if="${m.contoDa}">
+                <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Dal conto</dt>
+                <dd class="col-7 col-sm-8" th:text="${m.contoDa}">Cassa</dd>
+            </th:block>
+            <th:block th:if="${m.contoA}">
+                <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Nel conto</dt>
+                <dd class="col-7 col-sm-8" th:text="${m.contoA}">Conto corrente</dd>
+            </th:block>
+            <th:block th:if="${m.categoria}">
+                <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Categoria</dt>
+                <dd class="col-7 col-sm-8" th:text="${m.categoria}">Utenze</dd>
+            </th:block>
+            <th:block th:if="${m.evento}">
+                <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Evento</dt>
+                <dd class="col-7 col-sm-8" th:text="${m.voce} ? ${m.evento} + ' · ' + ${m.voce} : ${m.evento}">Fuoco di Natale</dd>
+            </th:block>
+            <th:block th:if="${m.descrizione}">
+                <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Descrizione</dt>
+                <dd class="col-7 col-sm-8 text-break" th:text="${m.descrizione}">Bolletta luce</dd>
+            </th:block>
+            <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Registrato</dt>
+            <dd class="col-7 col-sm-8"
+                th:text="${@formato.data(m.registratoIl.atZoneSameInstant(T(it.proloconerito.ConfigurazioneGenerale).FUSO).toLocalDate())} + ' da ' + ${m.registratoDa}">
+                04/12/2026 da Mario Rossi</dd>
+        </dl>
+
+        <!-- Giustificativi: scontrini, fatture, ricevute -->
+        <section th:if="${m.ammetteGiustificativi()}" class="mb-4">
+            <h2 class="h6 mb-2">Giustificativi</h2>
+
+            <div th:if="${m.daCompletare}" class="alert alert-warning small py-2">
+                Questa spesa non ha ancora lo scontrino o la fattura.</div>
+            <p th:if="${giustificativi.isEmpty() and !m.daCompletare}" class="small text-body-secondary">
+                Nessun giustificativo.</p>
+
+            <div th:each="g : ${giustificativi}" class="card mb-2">
+                <div class="card-body py-2">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div>
+                            <span class="fw-semibold" th:text="'N. ' + ${g.numeroProg}">N. 47</span>
+                            <span class="small text-body-secondary"
+                                  th:text="'· ' + ${g.pagine.size() == 1 ? '1 pagina' : g.pagine.size() + ' pagine'} + ' · ' + ${g.caricatoDa}">
+                                · 2 pagine · Mario Rossi</span>
+                        </div>
+                        <form th:if="${puoGestire}" method="post"
+                              th:action="@{/cassa/movimenti/{id}/giustificativi/{g}/annulla(id=${m.id},g=${g.id})}"
+                              onsubmit="return confirm('Togliere questo giustificativo?')">
+                            <button type="submit" class="btn btn-sm btn-link text-danger p-0">Togli</button>
+                        </form>
+                    </div>
+                    <div class="anteprime">
+                        <a th:each="p : ${g.pagine}" class="anteprima text-decoration-none" target="_blank" rel="noopener"
+                           th:href="@{/cassa/movimenti/{id}/file/{f}(id=${m.id},f=${p.id})}"
+                           th:title="${p.nomeFile}">
+                            <img th:if="${p.immagine()}" th:src="@{/cassa/movimenti/{id}/file/{f}(id=${m.id},f=${p.id})}"
+                                 th:alt="'Pagina ' + ${p.pagina}" loading="lazy">
+                            <div th:unless="${p.immagine()}" class="pdf"><i class="bi bi-file-earmark-pdf"></i></div>
+                            <div class="didascalia" th:text="'Pagina ' + ${p.pagina}">Pagina 1</div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nuovo giustificativo -->
+            <form th:if="${puoGestire}" method="post" enctype="multipart/form-data" class="mt-3"
+                  th:action="@{/cassa/movimenti/{id}/giustificativi(id=${m.id})}">
+                <th:block th:replace="~{componenti :: scelta-giustificativo(${dimensioneMassima}, ${pagineMassime})}"></th:block>
+                <button type="submit" class="btn btn-primary w-100 mt-2">
+                    <i class="bi bi-upload me-1"></i>Salva il giustificativo</button>
+            </form>
+
+            <!-- Spesa senza documento: si scrive perché (resta finché non c'è un giustificativo) -->
+            <form th:if="${puoGestire and m.spesa() and !m.storno() and (giustificativi.isEmpty() or m.motivoSenzaDocumento != null)}"
+                  method="post" class="mt-4" th:action="@{/cassa/movimenti/{id}/motivo(id=${m.id})}">
+                <label for="motivo" class="form-label small">Non c'è un documento? Scrivi perché</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="motivo" name="motivo" maxlength="300"
+                           th:value="${m.motivoSenzaDocumento}" placeholder="Es. acquisto da un privato">
+                    <button type="submit" class="btn btn-outline-secondary">Salva</button>
+                </div>
+            </form>
+            <p th:if="${!puoGestire and m.motivoSenzaDocumento != null}" class="small">
+                <span class="text-body-secondary">Senza documento:</span>
+                <span th:text="${m.motivoSenzaDocumento}">acquisto da un privato</span></p>
+        </section>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

@@ -41,6 +41,16 @@
             </div>
         </div>
 
+        <!-- Spese ancora senza scontrino o fattura (e senza motivo) -->
+        <a th:if="${daCompletare > 0}" th:href="@{/cassa/conti/{id}/da-completare(id=${conto.id})}"
+           class="alert alert-warning d-flex align-items-center gap-2 py-2 text-decoration-none">
+            <i class="bi bi-receipt"></i>
+            <span class="flex-grow-1"
+                  th:text="${daCompletare == 1} ? '1 spesa senza giustificativo' : ${daCompletare} + ' spese senza giustificativo'">
+                3 spese senza giustificativo</span>
+            <i class="bi bi-chevron-right"></i>
+        </a>
+
         <!-- Navigazione per mese, con i totali -->
         <nav class="d-flex align-items-center justify-content-between mb-1" aria-label="Mese">
             <a th:if="${estratto.precedente}" class="btn btn-link px-2" aria-label="Mese precedente"
@@ -70,7 +80,7 @@
             <h3 class="small text-uppercase text-body-secondary fw-semibold border-bottom pb-1 mb-1"
                 th:text="${@formato.giorno(g.data)}">venerdì 4 dicembre</h3>
             <ul class="list-unstyled mb-0">
-                <th:block th:each="m : ${g.movimenti}"><li th:replace="~{componenti :: movimento(${m})}"></li></th:block>
+                <th:block th:each="m : ${g.movimenti}"><li th:replace="~{componenti :: movimento(${m}, true)}"></li></th:block>
             </ul>
         </section>
     </main>

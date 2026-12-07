@@ -36,11 +36,12 @@ spring:
             # Non il manifest: il suo indirizzo resta fisso per l'app installata
             paths: /css/**,/js/**,/fonts/**,/img/**,/webjars/**
 
-  # Documenti caricati: uguale a DocumentiService.DIMENSIONE_MASSIMA
+  # File caricati: per file come DocumentiService e GiustificativiService.DIMENSIONE_MASSIMA;
+  # per richiesta di più, perché un giustificativo può avere più pagine
   servlet:
     multipart:
       max-file-size: 20MB
-      max-request-size: 21MB
+      max-request-size: 50MB
 
   # Email dell'app (inviti, reset password). Produzione: SMTP Aruba, smtps.aruba.it:465
   # con la casella noreply@. Senza MAIL_HOST l'invio fallisce con un messaggio chiaro.

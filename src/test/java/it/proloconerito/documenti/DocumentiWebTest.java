@@ -178,7 +178,7 @@ class DocumentiWebTest {
                         .param("dataDocumento", "2027-02-01").param("visibilita", "SOCI")
                         .with(csrf()).with(user(utente(SEGRETARIO))))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("erroreFile", containsString("solo PDF e foto")));
+                .andExpect(model().attribute("erroreFile", containsString("non è un PDF né una foto")));
         assertThat(quantiConTitolo(titolo)).isZero();
 
         // Una PNG con il nome sbagliato prende l'estensione giusta

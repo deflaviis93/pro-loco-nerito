@@ -1,5 +1,7 @@
 package it.proloconerito.cassa;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Component;
@@ -29,6 +31,16 @@ public class AccessoConti {
 
     public boolean puoGestire(Conto conto, UtenteAutenticato utente) {
         return ha(utente, conto.permesso());
+    }
+
+    /** I conti che l'utente vede, nell'ordine dei conti (cassa, banca). */
+    public List<Conto> visibili(UtenteAutenticato utente) {
+        return conti.tutti().stream().filter(c -> puoVedere(c, utente)).toList();
+    }
+
+    /** I conti da cui l'utente può registrare. */
+    public List<Conto> gestibili(UtenteAutenticato utente) {
+        return conti.tutti().stream().filter(c -> puoGestire(c, utente)).toList();
     }
 
     /** Il conto, se l'utente lo può vedere; altrimenti 404 o 403. */

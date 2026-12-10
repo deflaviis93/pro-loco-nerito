@@ -73,6 +73,36 @@ class RegoleDatabaseTest {
     }
 
     @Test
+    void ilSaldoDiPartenzaSiCorreggeSoloConIlMotivoELoStorico() {
+        long conto = prova.nuovaCoppia("100.00").cassa();
+        entrata(conto);
+        String partenza = "SELECT fn_imposta_partenza_conto(:id, :importo, :data, :motivo, :utente)";
+
+        assertThatThrownBy(() -> jdbc.sql("UPDATE conti SET saldo_iniziale = 80 WHERE id = :id")
+                .param("id", conto).update())
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.sql(partenza).param("id", conto).param("importo", 80).param("data", INIZIO)
+                .param("motivo", null).param("utente", prova.idAmministratore()).query().singleRow())
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("motivo");
+        assertThatThrownBy(() -> jdbc.sql(partenza).param("id", conto).param("importo", 100)
+                .param("data", INIZIO.plusDays(5)).param("motivo", "Data sbagliata")
+                .param("utente", prova.idAmministratore()).query().singleRow())
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("registrazioni dal");
+
+        jdbc.sql(partenza).param("id", conto).param("importo", 80).param("data", INIZIO.minusDays(3))
+                .param("motivo", "Estratto conto").param("utente", prova.idAmministratore()).query().singleRow();
+
+        // Il saldo si ricalcola: 80 di partenza + 25 di entrata
+        assertThat(prova.saldo(conto)).isEqualByComparingTo("105.00");
+        assertThat(jdbc.sql("SELECT importo_prima || '>' || importo_dopo FROM correzioni_partenza WHERE conto_id = :id")
+                .param("id", conto).query(String.class).single()).isEqualTo("100.00>80.00");
+        // Il nome invece l'app lo cambia direttamente
+        jdbc.sql("UPDATE conti SET nome = nome || ' rinominato' WHERE id = :id").param("id", conto).update();
+    }
+
+    @Test
     void iMovimentiNonSiCancellano() {
         long movimento = entrata(prova.nuovaCoppia("0").cassa());
 

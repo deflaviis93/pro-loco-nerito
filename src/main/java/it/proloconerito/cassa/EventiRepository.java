@@ -163,6 +163,7 @@ public class EventiRepository {
                        NULL AS altro_conto,
                        concat_ws(' · ', v.nome, c.nome) AS contesto,
                        m.storno_di IS NOT NULL OR EXISTS (SELECT 1 FROM movimenti s WHERE s.storno_di = m.id) AS stornato,
+                       false AS interno,
                 """ + MovimentiRepository.COLONNE_GIUSTIFICATIVI + """
                 FROM movimenti m
                 JOIN conti c ON c.id = COALESCE(m.conto_a, m.conto_da)

@@ -53,17 +53,6 @@ public class Formato {
         return data == null ? "" : DATA_ESTESA.format(data);
     }
 
-    /** 52.4 → "52%", 0.3 → "<1%", 0 → "0%" */
-    public String percentuale(BigDecimal valore) {
-        if (valore == null) {
-            return "";
-        }
-        if (valore.signum() > 0 && valore.compareTo(BigDecimal.ONE) < 0) {
-            return "<1%";
-        }
-        return valore.setScale(0, java.math.RoundingMode.HALF_UP).toPlainString() + "%";
-    }
-
     /** "venerdì 4 dicembre" */
     public String giorno(LocalDate data) {
         return data == null ? "" : GIORNO.format(data);

@@ -1,10 +1,13 @@
 package it.proloconerito.cassa;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -90,6 +93,91 @@ public class GiustificativiRepository {
         return testate.stream()
                 .map(t -> new Giustificativo(t.id(), t.movimentoId(), t.numeroProg(), t.caricatoDa(), t.caricatoIl(),
                         pagine.getOrDefault(t.id(), List.of())))
+                .toList();
+    }
+
+    /**
+     * Un giustificativo nell'archivio della cassa, con il suo movimento. {@code importo} con il
+     * segno (negativo per le spese); {@code contesto}: evento e voce.
+     */
+    public record InArchivio(long id, long numeroProg, long movimentoId, LocalDate data, BigDecimal importo,
+                             String descrizione, String categoria, String conto, String contesto,
+                             List<Giustificativo.Pagina> pagine) {
+
+        public boolean entrata() {
+            return importo.signum() > 0;
+        }
+
+        /** La descrizione o, se manca, la categoria. */
+        public String titolo() {
+            return descrizione != null ? descrizione : categoria;
+        }
+
+        /** Conto, poi la categoria (se non è già nel titolo), evento e voce. */
+        public String sottotitolo() {
+            return Stream.of(conto, descrizione != null ? categoria : null, contesto)
+                    .filter(t -> t != null && !t.isBlank())
+                    .collect(Collectors.joining(" · "));
+        }
+
+        /** La prima pagina, per l'anteprima. */
+        public Giustificativo.Pagina copertina() {
+            return pagine.getFirst();
+        }
+    }
+
+    private record RigaArchivio(long id, long numeroProg, long movimentoId, LocalDate data, BigDecimal importo,
+                                String descrizione, String categoria, String conto, String contesto) {
+    }
+
+    /**
+     * I giustificativi validi dei movimenti dei conti dati con data tra da e a (inclusi), dal
+     * più recente. Il conto è quello del movimento (le entrate e le spese ne hanno uno solo).
+     */
+    public List<InArchivio> traDate(List<Long> conti, LocalDate da, LocalDate a) {
+        if (conti.isEmpty()) {
+            return List.of();
+        }
+        List<RigaArchivio> righe = jdbc.sql("""
+                SELECT g.id, g.numero_prog, m.id AS movimento_id, m.data,
+                       CASE WHEN m.conto_a IS NULL THEN -m.importo ELSE m.importo END AS importo,
+                       m.descrizione, cat.nome AS categoria, c.nome AS conto,
+                       concat_ws(' · ', ev.nome, vo.nome) AS contesto
+                FROM giustificativi g
+                JOIN movimenti m ON m.id = g.movimento_id
+                JOIN conti c ON c.id = coalesce(m.conto_da, m.conto_a)
+                LEFT JOIN categorie cat ON cat.id = m.categoria_id
+                LEFT JOIN eventi ev ON ev.id = m.evento_id
+                LEFT JOIN voci_evento vo ON vo.id = m.voce_id
+                WHERE g.annullato_il IS NULL
+                  AND c.id IN (:conti)
+                  AND m.data BETWEEN :da AND :a
+                ORDER BY m.data DESC, g.numero_prog DESC
+                """)
+                .param("conti", conti)
+                .param("da", da)
+                .param("a", a)
+                .query(RigaArchivio.class)
+                .list();
+        if (righe.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<Giustificativo.Pagina>> pagine = jdbc.sql("""
+                SELECT f.id, f.giustificativo_id, f.pagina, f.chiave_file, f.nome_file, f.tipo_mime, f.dimensione
+                FROM giustificativi_file f
+                WHERE f.giustificativo_id IN (:ids)
+                ORDER BY f.giustificativo_id, f.pagina
+                """)
+                .param("ids", righe.stream().map(RigaArchivio::id).toList())
+                .query(Giustificativo.Pagina.class)
+                .list()
+                .stream()
+                .collect(Collectors.groupingBy(Giustificativo.Pagina::giustificativoId));
+        return righe.stream()
+                .filter(r -> pagine.containsKey(r.id()))
+                .map(r -> new InArchivio(r.id(), r.numeroProg(), r.movimentoId(), r.data(), r.importo(),
+                        r.descrizione(), r.categoria(), r.conto(), r.contesto(),
+                        pagine.get(r.id())))
                 .toList();
     }
 

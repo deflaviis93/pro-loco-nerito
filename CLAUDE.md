@@ -124,7 +124,9 @@ di GitHub (impostata in `git config --local user.email`).
   `movimenti.motivo_senza_documento` per le spese senza documento. Vista `v_uscite_da_completare`:
   spese senza giustificativo né motivo (non stornate), avviso sul conto e
   `/cassa/conti/{id}/da-completare`. Vedono con la lettura del conto, aggiungono/annullano con il
-  permesso del conto da cui si registra.
+  permesso del conto da cui si registra. Elenco "Scontrini e fatture" (`/cassa/giustificativi`,
+  per mese della data del movimento, `?conto=` per un conto solo): nella cassa, non tra i
+  documenti (i soci non vedono il dettaglio della cassa).
 - **utenti**, **ruoli**, **permessi**, **ruoli_permessi**, **utenti_ruoli** (V1). Il primo
   amministratore lo crea l'app al primo avvio dalle variabili `PROLOCO_ADMIN_*` (solo se
   `utenti` è vuota): niente dati personali nelle migrazioni. Login con username o email.
@@ -216,6 +218,8 @@ cambia chi gestisce i soci.
 - PWA: `static/manifest.webmanifest` (pubblico, tipo `application/manifest+json` impostato da
   `web/TipiFile`), icone col logo in `static/img/` (`icon-180` apple-touch, `icon-192`/`icon-512`,
   `icon-maskable-512` = logo ridotto all'80% per il ritaglio di Android). Ancora niente service worker (offline: punto 5).
+- Pagina dei conti: una card per conto (saldo, spese senza giustificativo) e gli ultimi 10
+  movimenti dei conti visibili; niente totale della Pro Loco.
 - Movimenti di un conto: navigazione per mese (dal mese del saldo iniziale a quello corrente)
   con i totali, raggruppati per giorno. Punto incontro: stessa navigazione, una riga per serata
   (incasso, in cassa, resta) che si apre sui dettagli del conteggio. Niente paginazione numerata.

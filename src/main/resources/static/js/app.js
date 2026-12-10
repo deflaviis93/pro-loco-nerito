@@ -132,7 +132,8 @@ document.addEventListener('submit', (evento) => {
 // Giustificativi (scontrini, fatture): le foto si riducono nel telefono prima dell'invio.
 // Lato lungo al massimo 2000 px, JPEG qualità 0,8: da 3-8 MB a 300-600 KB, testo ancora nitido.
 // La ricodifica toglie anche i metadati della foto (posizione GPS compresa). I PDF restano come sono.
-// Le scelte si sommano (una foto alla volta va bene) e ogni pagina si può togliere prima di salvare.
+// L'anteprima compare subito (con la rotella finché la foto non è pronta); le scelte si sommano
+// (una foto alla volta va bene) e ogni pagina si può togliere prima di salvare.
 (() => {
     const LATO_MASSIMO = 2000;
     const QUALITA = 0.8;
@@ -186,11 +187,55 @@ document.addEventListener('submit', (evento) => {
         ? `${Math.max(1, Math.round(byte / 1024))} KB`
         : `${(byte / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 
+    // Una scheda di anteprima: immagine (o icona PDF), numero e peso, x per togliere
+    const scheda = (voce, indice, stato, campo) => {
+        const div = document.createElement('div');
+        div.className = 'anteprima';
+        if (voce.inPreparazione) {
+            div.classList.add('in-preparazione');
+        }
+        if (voce.file.type.startsWith('image/')) {
+            const img = document.createElement('img');
+            const url = URL.createObjectURL(voce.file);
+            stato.url.push(url);
+            img.src = url;
+            img.alt = `Pagina ${indice + 1}`;
+            div.append(img);
+        } else {
+            const pdf = document.createElement('div');
+            pdf.className = 'pdf';
+            pdf.innerHTML = '<i class="bi bi-file-earmark-pdf"></i>';
+            div.append(pdf);
+        }
+        const didascalia = document.createElement('div');
+        didascalia.className = 'didascalia';
+        didascalia.textContent = voce.inPreparazione ? `${indice + 1} · riduco…` : `${indice + 1} · ${dimensione(voce.file.size)}`;
+        div.append(didascalia);
+        if (voce.inPreparazione) {
+            const rotella = document.createElement('span');
+            rotella.className = 'spinner-border spinner-border-sm text-primary';
+            rotella.setAttribute('role', 'status');
+            div.append(rotella);
+        } else {
+            const togli = document.createElement('button');
+            togli.type = 'button';
+            togli.className = 'btn btn-sm btn-danger togli';
+            togli.setAttribute('aria-label', `Togli la pagina ${indice + 1}`);
+            togli.innerHTML = '<i class="bi bi-x"></i>';
+            togli.addEventListener('click', () => {
+                stato.voci.splice(stato.voci.indexOf(voce), 1);
+                aggiorna(campo);
+            });
+            div.append(togli);
+        }
+        return div;
+    };
+
     const aggiorna = (campo) => {
         const stato = stati.get(campo);
         try {
             const trasferimento = new DataTransfer();
-            stato.file.forEach((f) => trasferimento.items.add(f));
+            stato.voci.forEach((v) => trasferimento.items.add(v.file));
             campo.files = trasferimento.files;
         } catch {
             // Browser vecchio: si mandano i file scelti l'ultima volta, senza compressione
@@ -199,9 +244,9 @@ document.addEventListener('submit', (evento) => {
         const massimo = Number(campo.dataset.dimensioneMassima);
         const pagineMassime = Number(campo.dataset.pagineMassime);
         let errore = '';
-        if (stato.file.length > pagineMassime) {
+        if (stato.voci.length > pagineMassime) {
             errore = `Al massimo ${pagineMassime} pagine.`;
-        } else if (stato.file.some((f) => f.size > massimo)) {
+        } else if (stato.voci.some((v) => !v.inPreparazione && v.file.size > massimo)) {
             errore = `Un file è troppo grande: al massimo ${Math.round(massimo / 1024 / 1024)} MB.`;
         }
         campo.setCustomValidity(errore);
@@ -209,49 +254,16 @@ document.addEventListener('submit', (evento) => {
         if (casellaErrore) {
             casellaErrore.textContent = errore;
         }
+        // Avvisi che non servono più quando si è scelto un file (es. "senza giustificativo")
+        document.querySelectorAll(`[data-nascondi-se-scelti="${campo.id}"]`).forEach((e) => {
+            e.hidden = stato.voci.length > 0;
+        });
 
         const anteprime = document.querySelector(`[data-anteprime-di="${campo.id}"]`);
-        if (!anteprime) {
-            return;
-        }
-        stato.url.forEach((u) => URL.revokeObjectURL(u));
-        stato.url = [];
-        anteprime.replaceChildren(...stato.file.map((file, indice) => {
-            const scheda = document.createElement('div');
-            scheda.className = 'anteprima';
-            if (file.type.startsWith('image/')) {
-                const img = document.createElement('img');
-                const url = URL.createObjectURL(file);
-                stato.url.push(url);
-                img.src = url;
-                img.alt = `Pagina ${indice + 1}`;
-                scheda.append(img);
-            } else {
-                const pdf = document.createElement('div');
-                pdf.className = 'pdf';
-                pdf.innerHTML = '<i class="bi bi-file-earmark-pdf"></i>';
-                scheda.append(pdf);
-            }
-            const didascalia = document.createElement('div');
-            didascalia.className = 'didascalia';
-            didascalia.textContent = `${indice + 1} · ${dimensione(file.size)}`;
-            const togli = document.createElement('button');
-            togli.type = 'button';
-            togli.className = 'btn btn-sm btn-danger togli';
-            togli.setAttribute('aria-label', `Togli la pagina ${indice + 1}`);
-            togli.innerHTML = '<i class="bi bi-x"></i>';
-            togli.addEventListener('click', () => {
-                stato.file.splice(indice, 1);
-                aggiorna(campo);
-            });
-            scheda.append(didascalia, togli);
-            return scheda;
-        }));
-        if (stato.inCorso > 0) {
-            const attesa = document.createElement('div');
-            attesa.className = 'small text-body-secondary align-self-center';
-            attesa.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Preparo le foto…';
-            anteprime.append(attesa);
+        if (anteprime) {
+            stato.url.forEach((u) => URL.revokeObjectURL(u));
+            stato.url = [];
+            anteprime.replaceChildren(...stato.voci.map((v, i) => scheda(v, i, stato, campo)));
         }
     };
 
@@ -260,35 +272,74 @@ document.addEventListener('submit', (evento) => {
         if (!(campo instanceof HTMLInputElement) || !('giustificativo' in campo.dataset)) {
             return;
         }
-        const stato = stati.get(campo) ?? { file: [], url: [], inCorso: 0 };
+        const stato = stati.get(campo) ?? { voci: [], url: [] };
         stati.set(campo, stato);
-        const nuovi = [...campo.files].filter((f) => !stato.file.includes(f));
-        stato.inCorso += 1;
+        const giaScelti = new Set(stato.voci.map((v) => v.file));
+        const nuove = [...campo.files].filter((f) => !giaScelti.has(f))
+            .map((file) => ({ file, inPreparazione: file.type.startsWith('image/') }));
+        stato.voci.push(...nuove);
         aggiorna(campo);
-        try {
-            const compressi = await Promise.all(nuovi.map(comprimi));
-            stato.file.push(...compressi);
-        } finally {
-            stato.inCorso -= 1;
+        await Promise.all(nuove.filter((v) => v.inPreparazione).map(async (voce) => {
+            voce.file = await comprimi(voce.file);
+            voce.inPreparazione = false;
             aggiorna(campo);
-        }
+        }));
     });
 
     // Non si salva mentre le foto sono ancora in preparazione, né con pagine non valide
     document.addEventListener('submit', (evento) => {
         for (const campo of evento.target.querySelectorAll('input[data-giustificativo]')) {
             const stato = stati.get(campo);
-            if (stato?.inCorso > 0 || !campo.checkValidity()) {
+            const inPreparazione = stato?.voci.some((v) => v.inPreparazione);
+            if (inPreparazione || !campo.checkValidity()) {
                 evento.preventDefault();
-                document.querySelector(`[data-errore-di="${campo.id}"]`)?.scrollIntoView({ block: 'center' });
-                if (stato?.inCorso > 0) {
-                    const casella = document.querySelector(`[data-errore-di="${campo.id}"]`);
-                    if (casella) {
-                        casella.textContent = 'Attendi: sto ancora preparando le foto.';
-                    }
+                const casella = document.querySelector(`[data-errore-di="${campo.id}"]`);
+                if (casella && inPreparazione) {
+                    casella.textContent = 'Attendi un attimo: sto ancora riducendo le foto.';
                 }
+                casella?.scrollIntoView({ block: 'center' });
                 return;
             }
         }
     }, true);
+})();
+
+// Avvisi a scomparsa (toast): si mostrano all'apertura della pagina e spariscono da soli
+document.querySelectorAll('.toast').forEach((avviso) => window.bootstrap?.Toast.getOrCreateInstance(avviso).show());
+
+// Attesa durante il salvataggio: dopo l'invio di un modulo (POST) la pagina si copre con la
+// rotella, così si capisce che l'app sta lavorando e non si toccano altri pulsanti. Non parte
+// se l'invio è stato fermato (controlli, conferme). data-attesa="..." cambia il testo.
+(() => {
+    let attesa = null;
+
+    const mostra = (testo) => {
+        if (!attesa) {
+            attesa = document.createElement('div');
+            attesa.className = 'attesa';
+            attesa.setAttribute('role', 'status');
+            attesa.setAttribute('aria-live', 'assertive');
+            attesa.innerHTML = '<div class="attesa-box"><div class="spinner-border text-primary"></div>'
+                + '<div class="attesa-testo fw-semibold"></div></div>';
+            document.body.append(attesa);
+        }
+        attesa.querySelector('.attesa-testo').textContent = testo;
+        attesa.hidden = false;
+    };
+
+    document.addEventListener('submit', (evento) => {
+        const modulo = evento.target;
+        if (evento.defaultPrevented || modulo.method.toLowerCase() !== 'post') {
+            return;
+        }
+        const conFile = [...modulo.querySelectorAll('input[type=file]')].some((c) => c.files.length > 0);
+        mostra(modulo.dataset.attesa ?? (conFile ? 'Carico i file…' : 'Un attimo…'));
+    });
+
+    // Tornando indietro il browser può rimostrare la pagina com'era: senza attesa
+    window.addEventListener('pageshow', () => {
+        if (attesa) {
+            attesa.hidden = true;
+        }
+    });
 })();

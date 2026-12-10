@@ -220,6 +220,41 @@ public class MovimentiRepository {
                 .list();
     }
 
+    /**
+     * Gli ultimi movimenti dei conti dati, dal più recente. Ognuno è visto dal conto da cui si
+     * registra (quello di uscita, per le entrate quello di arrivo); un giroconto in arrivo da un
+     * conto non tra quelli dati è visto dal conto di arrivo. Il contesto comincia col conto.
+     */
+    public List<RigaMovimento> ultimi(List<Long> conti, int quanti) {
+        if (conti.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                SELECT m.id, m.data,
+                       CASE WHEN m.conto_da IN (:conti) THEN -m.importo ELSE m.importo END AS importo,
+                       (m.conto_da IS NOT NULL AND m.conto_a IS NOT NULL) AS giroconto,
+                       m.conto_da IS NULL AS di_entrata,
+                       cat.nome AS categoria, m.descrizione,
+                       altro.nome AS altro_conto,
+                       concat_ws(' · ', questo.nome, ev.nome, vo.nome) AS contesto,
+                       m.storno_di IS NOT NULL OR EXISTS (SELECT 1 FROM movimenti s WHERE s.storno_di = m.id) AS stornato,
+                """ + COLONNE_GIUSTIFICATIVI + """
+                FROM movimenti m
+                JOIN conti questo ON questo.id = CASE WHEN m.conto_da IN (:conti) THEN m.conto_da ELSE m.conto_a END
+                LEFT JOIN conti altro ON altro.id = CASE WHEN m.conto_da IN (:conti) THEN m.conto_a ELSE m.conto_da END
+                LEFT JOIN categorie cat ON cat.id = m.categoria_id
+                LEFT JOIN eventi ev ON ev.id = m.evento_id
+                LEFT JOIN voci_evento vo ON vo.id = m.voce_id
+                WHERE m.conto_da IN (:conti) OR m.conto_a IN (:conti)
+                ORDER BY m.data DESC, m.id DESC
+                LIMIT :quanti
+                """)
+                .param("conti", conti)
+                .param("quanti", quanti)
+                .query(RigaMovimento.class)
+                .list();
+    }
+
     /** Entrata senza evento; restituisce l'id (per esempio l'incasso del bar portato in cassa). */
     public long inserisciEntrata(LocalDate data, BigDecimal importo, long contoA, long categoriaId,
                                  String descrizione, long utenteId) {

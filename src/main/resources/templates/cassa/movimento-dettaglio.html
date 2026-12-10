@@ -22,7 +22,7 @@
             <span th:if="${m.stornato}" class="badge text-bg-secondary">stornato</span>
         </div>
         <div th:replace="~{componenti :: messaggi}"></div>
-        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+        <th:block th:if="${errore}"><div th:replace="~{componenti :: avviso(${errore}, 'danger')}"></div></th:block>
 
         <dl class="row small mb-4">
             <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Data</dt>
@@ -57,7 +57,7 @@
         <section th:if="${m.ammetteGiustificativi()}" class="mb-4">
             <h2 class="h6 mb-2">Giustificativi</h2>
 
-            <div th:if="${m.daCompletare}" class="alert alert-warning small py-2">
+            <div th:if="${m.daCompletare}" class="alert alert-warning small py-2" data-nascondi-se-scelti="file">
                 Questa spesa non ha ancora lo scontrino o la fattura.</div>
             <p th:if="${giustificativi.isEmpty() and !m.daCompletare}" class="small text-body-secondary">
                 Nessun giustificativo.</p>

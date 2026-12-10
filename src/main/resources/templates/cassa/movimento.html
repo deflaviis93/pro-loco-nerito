@@ -7,14 +7,9 @@
     <th:block th:replace="~{componenti :: menu}"></th:block>
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
-        <a th:href="@{/cassa/conti/{id}(id=${conto.id})}" class="small text-decoration-none">
-            <i class="bi bi-arrow-left"></i> <span th:text="${conto.nome}">Punto incontro</span></a>
-        <h1 class="h4 mt-2 mb-1" th:text="${tipo.titolo}">Spesa</h1>
-        <p class="text-body-secondary mb-3">
-            <span th:text="${tipo.name() == 'ENTRATA'} ? 'Nel conto' : 'Dal conto'">Dal conto</span>
-            <span th:text="${conto.nome}">Punto incontro</span> ·
-            saldo <span th:text="${@formato.euro(conto.saldo)}">81,60 €</span>
-        </p>
+        <a th:href="@{/cassa/conti}" class="small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> Conti</a>
+        <h1 class="h4 mt-2 mb-3" th:text="${tipo.titolo}">Spesa</h1>
         <div th:replace="~{componenti :: messaggi}"></div>
 
         <div class="alert alert-danger" th:if="${!problemi.isEmpty()}" role="alert">
@@ -24,16 +19,50 @@
         </div>
 
         <form method="post" th:object="${form}" novalidate enctype="multipart/form-data"
-              th:action="@{/cassa/conti/{id}/{tipo}(id=${conto.id},tipo=${tipo.percorso})}">
+              th:action="@{/cassa/conti/{tipo}(tipo=${tipo.percorso})}">
             <input type="hidden" th:field="*{clientUuid}">
 
-            <div class="mb-3" th:if="${tipo.name() == 'GIROCONTO'}">
-                <label for="contoA" class="form-label">Verso il conto</label>
-                <select class="form-select" th:field="*{contoA}" required>
-                    <option value="">—</option>
-                    <option th:each="c : ${destinazioni}" th:value="${c.id}" th:text="${c.nome}">Cassa</option>
-                </select>
-            </div>
+            <!-- Entrata e spesa: in quale conto (con un conto solo non c'è niente da scegliere) -->
+            <th:block th:if="${tipo.name() != 'GIROCONTO'}">
+                <div class="mb-3" th:if="${conti.size() == 1}">
+                    <input type="hidden" th:field="*{conto}">
+                    <span class="text-body-secondary" th:text="${tipo.name() == 'ENTRATA'} ? 'Nel conto' : 'Dal conto'">Dal conto</span>
+                    <strong th:text="${conti[0].nome}">Cassa contanti</strong>
+                </div>
+                <fieldset class="mb-3" th:if="${conti.size() > 1}">
+                    <legend class="form-label fs-6" th:text="${tipo.name() == 'ENTRATA'} ? 'In quale conto' : 'Da quale conto'">
+                        Da quale conto</legend>
+                    <div class="row g-2">
+                        <div class="col" th:each="c : ${conti}">
+                            <input type="radio" class="btn-check" th:field="*{conto}" th:value="${c.id}" autocomplete="off">
+                            <label class="btn btn-outline-primary w-100 py-2" th:for="${#ids.prev('conto')}">
+                                <i class="bi d-block fs-5" th:classappend="${c.icona()}"></i>
+                                <span class="d-block" th:text="${c.nome}">Cassa contanti</span>
+                                <small class="d-block opacity-75" th:text="${@formato.euro(c.saldo)}">81,60 €</small>
+                            </label>
+                        </div>
+                    </div>
+                </fieldset>
+            </th:block>
+
+            <!-- Giroconto: da quale conto a quale, scelti insieme -->
+            <fieldset class="mb-3" th:if="${tipo.name() == 'GIROCONTO'}">
+                <legend class="form-label fs-6">Da quale conto a quale</legend>
+                <div class="d-grid gap-2">
+                    <th:block th:each="d : ${direzioni}">
+                        <input type="radio" class="btn-check" th:field="*{direzione}" th:value="${d.valore()}"
+                               autocomplete="off">
+                        <label class="btn btn-outline-primary d-flex align-items-center gap-2 text-start"
+                               th:for="${#ids.prev('direzione')}">
+                            <i class="bi" th:classappend="${d.da.icona()}"></i>
+                            <span th:text="${d.da.nome}">Cassa contanti</span>
+                            <i class="bi bi-arrow-right"></i>
+                            <i class="bi" th:classappend="${d.a.icona()}"></i>
+                            <span class="flex-grow-1" th:text="${d.a.nome}">Conto corrente</span>
+                        </label>
+                    </th:block>
+                </div>
+            </fieldset>
 
             <div class="row g-3 mb-3">
                 <div class="col-6">
@@ -86,8 +115,7 @@
             </div>
 
             <button type="submit" class="btn btn-primary btn-lg w-100">Salva</button>
-            <a th:href="@{/cassa/conti/{id}(id=${conto.id})}" class="btn btn-link w-100 mt-1"
-               th:text="${tipo.name() == 'GIROCONTO' and messaggio != null} ? 'Non ora' : 'Annulla'">Annulla</a>
+            <a th:href="@{/cassa/conti}" class="btn btn-link w-100 mt-1">Annulla</a>
         </form>
     </main>
 </div>

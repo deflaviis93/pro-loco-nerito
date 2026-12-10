@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Entrata, spesa o giroconto dalla pagina di un conto. Il client_uuid, generato
+ * Entrata, spesa o giroconto: il conto si sceglie nel form. Il client_uuid, generato
  * all'apertura del form, evita i doppioni se si tocca due volte "Salva".
  */
 public class MovimentoForm {
@@ -28,6 +28,9 @@ public class MovimentoForm {
 
     /** Entrate e spese. */
     private Long categoriaId;
+
+    /** Il conto da cui si registra: dove entrano i soldi (entrate), da cui escono (spese e giroconti). */
+    private Long conto;
 
     /** Giroconti: il conto che riceve i soldi. */
     private Long contoA;
@@ -57,6 +60,23 @@ public class MovimentoForm {
         return destinazione.matches("\\d{1,18}(-\\d{1,18})?");
     }
 
+    /** Giroconti: "da-a" (id dei due conti), scelti insieme nel form. */
+    public String getDirezione() {
+        return conto != null && contoA != null ? conto + "-" + contoA : null;
+    }
+
+    /** Una direzione non leggibile lascia i conti vuoti (il controller chiede di sceglierla). */
+    public void setDirezione(String direzione) {
+        if (direzione != null && direzione.matches("\\d{1,18}-\\d{1,18}")) {
+            String[] parti = direzione.split("-");
+            conto = Long.valueOf(parti[0]);
+            contoA = Long.valueOf(parti[1]);
+        } else {
+            conto = null;
+            contoA = null;
+        }
+    }
+
     private Long parte(int indice) {
         if (destinazione == null || destinazione.isBlank() || !destinazioneLeggibile()) {
             return null;
@@ -73,6 +93,8 @@ public class MovimentoForm {
     public void setImporto(BigDecimal importo) { this.importo = importo; }
     public Long getCategoriaId() { return categoriaId; }
     public void setCategoriaId(Long categoriaId) { this.categoriaId = categoriaId; }
+    public Long getConto() { return conto; }
+    public void setConto(Long conto) { this.conto = conto; }
     public Long getContoA() { return contoA; }
     public void setContoA(Long contoA) { this.contoA = contoA; }
     public String getDestinazione() { return destinazione; }

@@ -8,6 +8,9 @@ import java.time.LocalDate;
  * I conti sono due, fissi (vedi V3, V5 e V6): {@code codice} li distingue (è null solo
  * per i conti inventati dei test). Chi ha il {@code permesso} gestisce il conto.
  * Il punto incontro non è un conto: è nel package {@code puntoincontro}.
+ *
+ * @param partenzaImpostata il saldo di partenza è stato impostato (o il conto ha già registrazioni):
+ *                          finché no, la pagina dei conti chiede di farlo
  */
 public record Conto(
         long id,
@@ -18,7 +21,8 @@ public record Conto(
         BigDecimal saldoIniziale,
         LocalDate dataSaldoIniziale,
         BigDecimal saldo,
-        boolean haRegistrazioni) {
+        boolean haRegistrazioni,
+        boolean partenzaImpostata) {
 
     public static final String CASSA = "CASSA";
     public static final String BANCA = "BANCA";

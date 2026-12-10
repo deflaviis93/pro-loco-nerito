@@ -90,7 +90,7 @@ di GitHub (impostata in `git config --local user.email`).
   del tesoriere) e `BANCA` (conto corrente). Il punto incontro NON è un conto (V6: il vecchio conto
   è eliminato, i suoi giroconti con la Cassa sono diventati entrate/spese). Niente conti dismessi
   (nessuna colonna `attivo`): non si creano, non si cancellano. Hanno `saldo_iniziale` +
-  `data_saldo_iniziale` (impostabili dall'app finché non ci sono registrazioni) e un
+  `data_saldo_iniziale` (il "saldo di partenza", vedi **correzioni_partenza**) e un
   `permesso` ciascuno.
 - **eventi** = per sapere quanto ha **incassato** e quanto è **costato** ogni evento (V4, V6):
   entrate e spese registrate con l'evento. Niente fondi vincolati né riporti tra anni: la pagina
@@ -122,8 +122,8 @@ di GitHub (impostata in `git config --local user.email`).
   riconosciuto dai primi byte (`archivio/FileRicevuto`, usato anche dai documenti). File
   nell'archivio (`giustificativi/<uuid>`). Non si cancellano: si annullano (`annullato_il`).
   `movimenti.motivo_senza_documento` per le spese senza documento. Vista `v_uscite_da_completare`:
-  spese senza giustificativo né motivo (non stornate), avviso sul conto e
-  `/cassa/conti/{id}/da-completare`. Vedono con la lettura del conto, aggiungono/annullano con il
+  spese senza giustificativo né motivo (non stornate), avviso nella pagina dei conti e
+  `/cassa/conti/da-completare` (`?conto=` per un conto solo). Vedono con la lettura del conto, aggiungono/annullano con il
   permesso del conto da cui si registra. Elenco "Scontrini e fatture" (`/cassa/giustificativi`,
   per mese della data del movimento, `?conto=` per un conto solo): nella cassa, non tra i
   documenti (i soci non vedono il dettaglio della cassa).
@@ -153,9 +153,19 @@ di GitHub (impostata in `git config --local user.email`).
   `proloco.archivio.tipo`. Chiavi generate dall'app (`documenti/<uuid>`). Senza `ARCHIVIO_S3_*`
   l'app parte e caricamento/download danno un errore chiaro. Test S3 con `adobe/s3mock`
   (le immagini MinIO non sono più pubbliche).
+- **correzioni_partenza** (V11): saldo di partenza dei conti e contanti di partenza del cassetto
+  si impostano e si **correggono sempre**, ma solo con le funzioni `fn_imposta_partenza_conto` e
+  `fn_imposta_partenza_cassetto` (SECURITY DEFINER: `proloco_app` non ha UPDATE su quelle colonne),
+  che scrivono lo storico (prima, dopo, motivo, chi, quando). Dopo la prima registrazione (o serata)
+  il motivo è obbligatorio; la data di partenza non può venire dopo la prima registrazione. I saldi
+  si ricalcolano da soli; nel cassetto cambiano solo `inizio` e `incasso` della prima serata.
+  Finché un saldo di partenza non è impostato (niente storico né registrazioni), la pagina dei
+  conti e quella del punto incontro lo chiedono. Niente "movimenti di rettifica": falserebbero il
+  rendiconto. Impostazioni del conto: `/cassa/conti/{id}/impostazioni` (nome e saldo di partenza).
 - Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
 - Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
-  conti, movimenti, cassetti, serate, documenti e giustificativi). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
+  conti, movimenti, cassetti, serate, documenti e giustificativi; su conti e cassetti UPDATE solo
+  del nome, V11). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
 
 ## Regole di dominio
 
@@ -218,11 +228,21 @@ cambia chi gestisce i soci.
 - PWA: `static/manifest.webmanifest` (pubblico, tipo `application/manifest+json` impostato da
   `web/TipiFile`), icone col logo in `static/img/` (`icon-180` apple-touch, `icon-192`/`icon-512`,
   `icon-maskable-512` = logo ridotto all'80% per il ritaglio di Android). Ancora niente service worker (offline: punto 5).
-- Pagina dei conti: una card per conto (saldo, spese senza giustificativo) e gli ultimi 10
-  movimenti dei conti visibili; niente totale della Pro Loco.
-- Movimenti di un conto: navigazione per mese (dal mese del saldo iniziale a quello corrente)
-  con i totali, raggruppati per giorno. Punto incontro: stessa navigazione, una riga per serata
-  (incasso, in cassa, resta) che si apre sui dettagli del conteggio. Niente paginazione numerata.
+- Pagina dei conti (`/cassa/conti`): Cassa e Conto corrente visti **insieme**. In alto il totale
+  della Pro Loco e sotto il saldo di ogni conto visibile (con l'ingranaggio delle impostazioni per
+  chi lo gestisce), i pulsanti Spesa / Entrata / Giroconto, l'avviso delle spese senza
+  giustificativo, gli ultimi 10 movimenti. Il conto si sceglie **nel form**
+  (`/cassa/conti/{spesa|entrata|giroconto}`, tra quelli di cui si ha il permesso; con uno solo
+  non si sceglie); il giroconto si sceglie come "da → a" (campo `direzione`).
+- Movimenti (`/cassa/conti/movimenti`): un solo elenco per mese (dal primo saldo iniziale al mese
+  corrente) con i totali, raggruppati per giorno, filtro Tutti / un conto (`?conto=`). Visti
+  insieme, un giroconto tra due conti mostrati è una riga sola "Cassa → Banca" e non cambia il
+  saldo. `/cassa/conti/{id}` (vecchio indirizzo) rimanda all'elenco filtrato.
+- Punto incontro: stessa navigazione per mese, una riga per serata
+  (banconote e monete contate, incasso) che si apre sui dettagli (a inizio serata, portato in
+  cassa, rimasto nel cassetto). Banconote e monete comprendono il fondo di partenza: l'incasso
+  c'è solo come totale.
+- Niente paginazione numerata.
 
 ## Roadmap
 

@@ -13,6 +13,8 @@ import java.time.LocalDate;
  * @param ultimaSerata data dell'ultimo conteggio, o null
  * @param inizioContoVersamento data del saldo iniziale del conto di versamento (le entrate non
  *                              possono essere precedenti)
+ * @param partenzaImpostata i contanti di partenza sono stati impostati (o ci sono già serate):
+ *                          finché no, la pagina del cassetto chiede di farlo
  */
 public record Cassetto(
         long id,
@@ -25,11 +27,12 @@ public record Cassetto(
         LocalDate inizioContoVersamento,
         String permesso,
         BigDecimal contanti,
-        LocalDate ultimaSerata) {
+        LocalDate ultimaSerata,
+        boolean partenzaImpostata) {
 
     public static final String PUNTO_INCONTRO = "PUNTO_INCONTRO";
 
-    /** Dopo la prima serata contanti iniziali e data non si cambiano più. */
+    /** Con serate già contate, correggere i contanti di partenza richiede il motivo. */
     public boolean haSerate() {
         return ultimaSerata != null;
     }

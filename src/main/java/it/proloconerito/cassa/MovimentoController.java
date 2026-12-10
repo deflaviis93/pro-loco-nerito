@@ -39,7 +39,7 @@ import it.proloconerito.web.ErroriDatabase;
  * La pagina di un movimento: dati, giustificativi (aggiunta e annullamento) e motivo per cui una
  * spesa non ha giustificativo. Si vede con la lettura del conto; si modifica con il permesso del
  * conto da cui si registra (quello di uscita, per le entrate quello di arrivo).
- * Le spese del conto ancora da completare sono in /cassa/conti/{id}/da-completare.
+ * Le spese ancora da completare sono in /cassa/conti/da-completare (ContiController).
  */
 @Controller
 @RequestMapping("/cassa")
@@ -150,15 +150,6 @@ public class MovimentoController {
                 .header("X-Content-Type-Options", "nosniff")
                 .cacheControl(CacheControl.noStore().cachePrivate())
                 .body(new InputStreamResource(contenuto));
-    }
-
-    @GetMapping("/conti/{id}/da-completare")
-    public String daCompletare(@PathVariable long id, @AuthenticationPrincipal UtenteAutenticato utente,
-                               Model model) {
-        Conto conto = accesso.daVedere(id, utente);
-        model.addAttribute("conto", conto);
-        model.addAttribute("movimenti", movimenti.daCompletare(id));
-        return "cassa/da-completare";
     }
 
     /** Il movimento, se l'utente può vedere almeno uno dei suoi conti; altrimenti 404 o 403. */

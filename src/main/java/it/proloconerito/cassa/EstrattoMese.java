@@ -11,9 +11,10 @@ import java.util.Map;
 import it.proloconerito.cassa.MovimentiRepository.RigaMovimento;
 
 /**
- * I movimenti di un conto in un mese, raggruppati per giorno, con i totali.
+ * I movimenti di uno o più conti in un mese, raggruppati per giorno, con i totali.
  * Entrate e uscite sono quelle con categoria (gli storni, negativi, le riducono);
- * i giroconti spostano soldi tra conti e non sono né entrate né uscite.
+ * i giroconti spostano soldi tra conti e non sono né entrate né uscite (quelli tra
+ * due dei conti mostrati non cambiano il saldo).
  *
  * @param giorni dal più recente; in ogni giorno i movimenti dal più recente
  * @param precedente mese precedente navigabile, o null
@@ -71,13 +72,13 @@ public record EstrattoMese(
             BigDecimal giroconti = BigDecimal.ZERO;
             for (RigaMovimento m : giorno.getValue()) {
                 if (m.giroconto()) {
-                    giroconti = giroconti.add(m.importo());
+                    giroconti = giroconti.add(m.effetto());
                 } else if (m.entrata()) {
                     entrate = entrate.add(m.importo());
                 } else {
                     uscite = uscite.subtract(m.importo());
                 }
-                saldo = saldo.add(m.importo());
+                saldo = saldo.add(m.effetto());
             }
             giorni.add(new Giorno(giorno.getKey(), giorno.getValue().reversed(), entrate, uscite, giroconti, saldo));
         }

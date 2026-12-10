@@ -18,17 +18,17 @@ class EstrattoMeseTest {
 
     private static RigaMovimento entrata(long id, int giorno, String importo) {
         return new RigaMovimento(id, DICEMBRE.atDay(giorno), new BigDecimal(importo), false, true,
-                "Incasso bar", null, null, null, false, 0, false);
+                "Incasso bar", null, null, null, false, 0, false, false);
     }
 
     private static RigaMovimento uscita(long id, int giorno, String importo) {
         return new RigaMovimento(id, DICEMBRE.atDay(giorno), new BigDecimal(importo).negate(), false, false,
-                "Altre uscite", "Bicchieri", null, null, false, 0, false);
+                "Altre uscite", "Bicchieri", null, null, false, 0, false, false);
     }
 
     private static RigaMovimento giroconto(long id, int giorno, String importo) {
         return new RigaMovimento(id, DICEMBRE.atDay(giorno), new BigDecimal(importo), true, false,
-                null, null, "Cassa", null, false, 0, false);
+                null, null, "Cassa", null, false, 0, false, false);
     }
 
     @Test
@@ -56,13 +56,26 @@ class EstrattoMeseTest {
     @Test
     void loStornoDiUnUscitaRiduceLeUscite() {
         var storno = new RigaMovimento(3, DICEMBRE.atDay(2), new BigDecimal("10.00"), false, false,
-                "Altre uscite", "Bicchieri", null, null, true, 0, false);
+                "Altre uscite", "Bicchieri", null, null, true, 0, false, false);
         var e = EstrattoMese.costruisci(DICEMBRE, BigDecimal.ZERO,
                 List.of(uscita(1, 1, "10.00"), uscita(2, 1, "5.00"), storno), DICEMBRE, DICEMBRE);
 
         assertThat(e.uscite()).isEqualByComparingTo("5.00");
         assertThat(e.saldoFine()).isEqualByComparingTo("-5.00");
         assertThat(e.precedente()).isNull();
+    }
+
+    @Test
+    void ilGirocontoTraDueContiMostratiNonCambiaIlSaldo() {
+        var interno = new RigaMovimento(2, DICEMBRE.atDay(3), new BigDecimal("100.00"), true, false,
+                null, null, "Cassa → Banca", null, false, 0, false, true);
+        var e = EstrattoMese.costruisci(DICEMBRE, new BigDecimal("500.00"),
+                List.of(entrata(1, 2, "20.00"), interno), DICEMBRE, DICEMBRE);
+
+        assertThat(e.saldoFine()).isEqualByComparingTo("520.00");
+        assertThat(e.entrate()).isEqualByComparingTo("20.00");
+        assertThat(e.uscite()).isEqualByComparingTo("0");
+        assertThat(interno.titolo()).isEqualTo("Cassa → Banca");
     }
 
     @Test

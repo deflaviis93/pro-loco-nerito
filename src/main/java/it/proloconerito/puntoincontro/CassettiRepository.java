@@ -5,7 +5,10 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** I cassetti non si creano né si cancellano dall'app: il punto incontro lo crea la migrazione V5. */
+/**
+ * I cassetti non si creano né si cancellano dall'app: il punto incontro lo crea la migrazione V5.
+ * I contanti di partenza si impostano con CorrezioniPartenzaRepository.
+ */
 @Repository
 public class CassettiRepository {
 
@@ -14,7 +17,9 @@ public class CassettiRepository {
                    k.conto_versamento_id, c.nome AS conto_versamento, c.data_saldo_iniziale AS inizio_conto_versamento,
                    k.permesso,
                    COALESCE(u.resta, k.contanti_iniziali) AS contanti,
-                   u.data AS ultima_serata
+                   u.data AS ultima_serata,
+                   u.data IS NOT NULL
+                       OR EXISTS (SELECT 1 FROM correzioni_partenza p WHERE p.cassetto_id = k.id) AS partenza_impostata
             FROM cassetti k
             JOIN conti c ON c.id = k.conto_versamento_id
             LEFT JOIN LATERAL (
@@ -34,18 +39,5 @@ public class CassettiRepository {
 
     public Optional<Cassetto> perCodice(String codice) {
         return jdbc.sql(SELECT + " WHERE k.codice = :codice").param("codice", codice).query(Cassetto.class).optional();
-    }
-
-    /** Il database protegge contanti iniziali e data dopo la prima serata. */
-    public void aggiorna(long id, ImpostazioniForm form) {
-        jdbc.sql("""
-                UPDATE cassetti
-                   SET contanti_iniziali = :iniziali, data_inizio = :data
-                 WHERE id = :id
-                """)
-                .param("iniziali", form.getContantiIniziali())
-                .param("data", form.getDataInizio())
-                .param("id", id)
-                .update();
     }
 }

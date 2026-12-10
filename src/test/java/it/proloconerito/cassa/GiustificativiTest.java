@@ -75,11 +75,12 @@ class GiustificativiTest {
 
     /** Una spesa dal conto, con i file dati (anche nessuno). */
     private MockMultipartHttpServletRequestBuilder spesa(long conto, UUID uuid, MockMultipartFile... file) {
-        var richiesta = multipart("/cassa/conti/" + conto + "/spesa");
+        var richiesta = multipart("/cassa/conti/spesa");
         for (MockMultipartFile f : file) {
             richiesta.file(f);
         }
         richiesta.param("clientUuid", uuid.toString())
+                .param("conto", String.valueOf(conto))
                 .param("importo", "42.50")
                 .param("data", CassaDiProva.INIZIO.plusDays(1).toString())
                 .param("categoriaId", String.valueOf(categorie.selezionabili(TipoMovimento.SPESA).getFirst().id()))
@@ -131,7 +132,8 @@ class GiustificativiTest {
     @Test
     void ilCampoDelleFotoHaGliAttributiPerLaCompressione() throws Exception {
         long cassa = prova.nuovaCoppia("100.00").cassa();
-        mvc.perform(get("/cassa/conti/" + cassa + "/spesa").with(user(utente(CassaDiProva.PERMESSO_CASSA))))
+        mvc.perform(get("/cassa/conti/spesa").param("conto", String.valueOf(cassa))
+                        .with(user(utente(CassaDiProva.PERMESSO_CASSA))))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("data-giustificativo")))
                 .andExpect(content().string(containsString("data-anteprime-di=\"file\"")));
@@ -145,9 +147,11 @@ class GiustificativiTest {
                 .andExpect(flash().attribute("messaggio", "Spesa registrata."));
         long id = movimento(uuid);
 
-        mvc.perform(get("/cassa/conti/" + cassa).with(user(utente(CassaDiProva.PERMESSO_CASSA))))
-                .andExpect(content().string(containsString("1 spesa senza giustificativo")));
-        mvc.perform(get("/cassa/conti/" + cassa + "/da-completare").with(user(utente(CassaDiProva.PERMESSO_CASSA))))
+        mvc.perform(get("/cassa/conti").with(user(utente(CassaDiProva.PERMESSO_CASSA))))
+                .andExpect(content().string(containsString("senza giustificativo")))
+                .andExpect(content().string(containsString("/cassa/conti/da-completare")));
+        mvc.perform(get("/cassa/conti/da-completare").param("conto", String.valueOf(cassa))
+                        .with(user(utente(CassaDiProva.PERMESSO_CASSA))))
                 .andExpect(content().string(containsString("/cassa/movimenti/" + id)));
 
         mvc.perform(post("/cassa/movimenti/" + id + "/motivo").param("motivo", "  Acquisto da un privato ")
@@ -155,7 +159,8 @@ class GiustificativiTest {
                 .andExpect(status().is3xxRedirection());
         assertThat(jdbc.sql("SELECT motivo_senza_documento FROM movimenti WHERE id = :id").param("id", id)
                 .query(String.class).single()).isEqualTo("Acquisto da un privato");
-        mvc.perform(get("/cassa/conti/" + cassa + "/da-completare").with(user(utente(CassaDiProva.PERMESSO_CASSA))))
+        mvc.perform(get("/cassa/conti/da-completare").param("conto", String.valueOf(cassa))
+                        .with(user(utente(CassaDiProva.PERMESSO_CASSA))))
                 .andExpect(content().string(not(containsString("/cassa/movimenti/" + id))));
     }
 
@@ -237,11 +242,11 @@ class GiustificativiTest {
     void iGirocontiNonHannoGiustificativi() throws Exception {
         var coppia = prova.nuovaCoppia("100.00");
         UUID uuid = UUID.randomUUID();
-        mvc.perform(post("/cassa/conti/" + coppia.cassa() + "/giroconto").with(csrf())
+        mvc.perform(post("/cassa/conti/giroconto").with(csrf())
                         .with(user(utente(CassaDiProva.PERMESSO_CASSA)))
                         .param("clientUuid", uuid.toString()).param("importo", "10.00")
                         .param("data", CassaDiProva.INIZIO.plusDays(1).toString())
-                        .param("contoA", String.valueOf(coppia.altro())))
+                        .param("direzione", coppia.cassa() + "-" + coppia.altro()))
                 .andExpect(status().is3xxRedirection());
         long id = movimento(uuid);
         mvc.perform(multipart("/cassa/movimenti/" + id + "/giustificativi").file(file("foto.jpg", JPEG))

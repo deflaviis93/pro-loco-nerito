@@ -13,7 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 import it.proloconerito.cassa.GiustificativiRepository.FileCaricato;
 
 /**
- * Entrate, spese e giroconti registrati dalla pagina di un conto.
+ * Entrate, spese e giroconti registrati dalla pagina dei conti.
  * Il database ricontrolla coerenza della categoria e date (V2__cassa.sql, V6).
  * Entrate e spese possono avere subito un giustificativo (foto o PDF, facoltativo).
  */
@@ -65,6 +65,20 @@ public class MovimentiService {
         form.setClientUuid(UUID.randomUUID());
         form.setData(calendario.oggi());
         return form;
+    }
+
+    /** Un giroconto possibile: da un conto che si gestisce a un altro conto. valore = "da-a". */
+    public record Direzione(Conto da, Conto a) {
+        public String valore() {
+            return da.id() + "-" + a.id();
+        }
+    }
+
+    /** I giroconti che si possono registrare partendo dai conti dati. */
+    public List<Direzione> direzioni(List<Conto> gestibili) {
+        return gestibili.stream()
+                .flatMap(da -> destinazioni(da).stream().map(a -> new Direzione(da, a)))
+                .toList();
     }
 
     /** Conti che possono ricevere un giroconto da questo. */

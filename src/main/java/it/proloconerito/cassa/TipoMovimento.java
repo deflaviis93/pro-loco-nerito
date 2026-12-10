@@ -3,7 +3,7 @@ package it.proloconerito.cassa;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** I movimenti che si registrano dalla pagina di un conto (il conto è sempre quello della pagina). */
+/** I movimenti che si registrano dalla pagina dei conti (il conto si sceglie nel form). */
 public enum TipoMovimento {
 
     /** Soldi che entrano nel conto: categoria di entrata. */

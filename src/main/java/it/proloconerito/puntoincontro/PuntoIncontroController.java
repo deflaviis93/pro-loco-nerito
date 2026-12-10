@@ -21,13 +21,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import it.proloconerito.cassa.CorrezioniPartenzaRepository;
+import it.proloconerito.cassa.PartenzaForm;
 import it.proloconerito.cassa.RegistrazioneNonValida;
 import it.proloconerito.sicurezza.UtenteAutenticato;
 import it.proloconerito.web.ErroriDatabase;
 import it.proloconerito.web.Formato;
 
 /**
- * Il punto incontro: serate contate mese per mese, impostazioni (contanti iniziali) e
+ * Il punto incontro: serate contate mese per mese, contanti di partenza (con lo storico) e
  * conteggio di chiusura (form → riepilogo, dove si sceglie quanto portare in cassa → conferma).
  * Mentre si scrive, HTMX mostra l'incasso risultante.
  */
@@ -39,9 +41,12 @@ public class PuntoIncontroController {
     private final CassettiRepository cassetti;
     private final AccessoPuntoIncontro accesso;
     private final Formato formato;
+    private final CorrezioniPartenzaRepository correzioni;
 
     public PuntoIncontroController(PuntoIncontroService servizio, CassettiRepository cassetti,
-                                   AccessoPuntoIncontro accesso, Formato formato) {
+                                   AccessoPuntoIncontro accesso, Formato formato,
+                                   CorrezioniPartenzaRepository correzioni) {
+        this.correzioni = correzioni;
         this.servizio = servizio;
         this.cassetti = cassetti;
         this.accesso = accesso;
@@ -72,24 +77,29 @@ public class PuntoIncontroController {
     public String impostazioni(@PathVariable long id, @AuthenticationPrincipal UtenteAutenticato utente,
                                Model model) {
         Cassetto cassetto = accesso.daGestire(id, utente);
-        return mostraImpostazioni(model, ImpostazioniForm.da(cassetto), cassetto);
+        return mostraImpostazioni(model, PartenzaForm.di(cassetto.contantiIniziali(), cassetto.dataInizio()), cassetto);
     }
 
     @PostMapping("/{id}/impostazioni")
-    public String salvaImpostazioni(@PathVariable long id, @Validated @ModelAttribute("form") ImpostazioniForm form,
+    public String salvaImpostazioni(@PathVariable long id, @Validated @ModelAttribute("form") PartenzaForm form,
                                     BindingResult errori, @AuthenticationPrincipal UtenteAutenticato utente,
                                     Model model, RedirectAttributes redirect) {
         Cassetto cassetto = accesso.daGestire(id, utente);
+        if (form.getImporto() != null && form.getImporto().signum() < 0) {
+            errori.rejectValue("importo", "negativo", "Non può essere negativo");
+        }
         if (errori.hasErrors()) {
             return mostraImpostazioni(model, form, cassetto);
         }
         try {
-            cassetti.aggiorna(id, form);
+            correzioni.impostaCassetto(id, form.getImporto(), form.getData(), form.getMotivo(), utente.getId());
         } catch (DataAccessException e) {
             model.addAttribute("errore", ErroriDatabase.messaggio(e));
             return mostraImpostazioni(model, form, cassetto);
         }
-        redirect.addFlashAttribute("messaggio", "Impostazioni salvate.");
+        redirect.addFlashAttribute("messaggio", cassetto.haSerate()
+                ? "Contanti di partenza corretti: è cambiato l'incasso della prima serata."
+                : "Contanti di partenza salvati.");
         return "redirect:/punto-incontro/" + id;
     }
 
@@ -213,9 +223,10 @@ public class PuntoIncontroController {
         return "puntoincontro/conteggio";
     }
 
-    private String mostraImpostazioni(Model model, ImpostazioniForm form, Cassetto cassetto) {
+    private String mostraImpostazioni(Model model, PartenzaForm form, Cassetto cassetto) {
         model.addAttribute("form", form);
         model.addAttribute("cassetto", cassetto);
+        model.addAttribute("storico", correzioni.diCassetto(cassetto.id()));
         return "puntoincontro/impostazioni";
     }
 

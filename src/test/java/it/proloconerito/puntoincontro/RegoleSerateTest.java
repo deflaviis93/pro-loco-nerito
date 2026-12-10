@@ -18,7 +18,8 @@ import it.proloconerito.TestcontainersConfiguration;
 /**
  * Le regole del punto incontro che il database fa rispettare anche all'utente dell'app:
  * le serate non si cancellano e non si modificano (tranne la nota), sono in fila e il
- * versamento corrisponde alla sua entrata in cassa.
+ * versamento corrisponde alla sua entrata in cassa; i contanti di partenza si correggono
+ * solo con la funzione che tiene lo storico (V11).
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -118,12 +119,41 @@ class RegoleSerateTest {
     }
 
     @Test
-    void dopoLaPrimaSerataIContantiInizialiNonCambiano() {
+    void iContantiDiPartenzaSiCorreggonoSoloConIlMotivoELoStorico() {
         long bar = prova.nuovoCassetto("50.00");
-        jdbc.sql("UPDATE cassetti SET contanti_iniziali = 45 WHERE id = :id").param("id", bar).update();
-        serataRegistrata(bar);
+        long serata = serataRegistrata(bar);
+        String partenza = "SELECT fn_imposta_partenza_cassetto(:id, :importo, :data, :motivo, :utente)";
 
+        // L'app non li cambia direttamente
         assertThatThrownBy(() -> jdbc.sql("UPDATE cassetti SET contanti_iniziali = 60 WHERE id = :id")
+                .param("id", bar).update())
+                .isInstanceOf(DataAccessException.class);
+        // Dopo la prima serata serve il motivo
+        assertThatThrownBy(() -> jdbc.sql(partenza).param("id", bar).param("importo", 45).param("data", INIZIO)
+                .param("motivo", " ").param("utente", prova.idAmministratore()).query().singleRow())
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("motivo");
+        // E la data non può venire dopo la prima serata
+        assertThatThrownBy(() -> jdbc.sql(partenza).param("id", bar).param("importo", 50)
+                .param("data", INIZIO.plusDays(5)).param("motivo", "Data sbagliata")
+                .param("utente", prova.idAmministratore()).query().singleRow())
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("serate contate dal");
+
+        jdbc.sql(partenza).param("id", bar).param("importo", 45).param("data", INIZIO)
+                .param("motivo", "Contanti ricontati").param("utente", prova.idAmministratore()).query().singleRow();
+
+        // Cambiano inizio e incasso della prima serata, non quello che è rimasto
+        var dopo = jdbc.sql("SELECT inizio, incasso, resta FROM serate WHERE id = :id").param("id", serata)
+                .query().singleRow();
+        assertThat((java.math.BigDecimal) dopo.get("inizio")).isEqualByComparingTo("45.00");
+        assertThat((java.math.BigDecimal) dopo.get("incasso")).isEqualByComparingTo("108.00");
+        assertThat((java.math.BigDecimal) dopo.get("resta")).isEqualByComparingTo("53.00");
+        assertThat(jdbc.sql("SELECT motivo FROM correzioni_partenza WHERE cassetto_id = :id").param("id", bar)
+                .query(String.class).single()).isEqualTo("Contanti ricontati");
+
+        // Nessuno cambia lo storico o i cassetti
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM correzioni_partenza WHERE cassetto_id = :id")
                 .param("id", bar).update())
                 .isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM cassetti WHERE id = :id").param("id", bar).update())

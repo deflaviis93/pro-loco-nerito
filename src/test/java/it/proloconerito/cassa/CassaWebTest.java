@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -56,6 +57,9 @@ class CassaWebTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    MovimentiRepository movimenti;
 
     /** Utente in sessione con i soli permessi indicati (l'id è quello dell'amministratore di prova). */
     private UtenteAutenticato utente(String... permessi) {
@@ -110,19 +114,54 @@ class CassaWebTest {
     }
 
     @Test
-    void laPaginaDeiContiMostraIlTotaleELeCard() throws Exception {
-        prova.nuovaCoppia("50.00");  // almeno un saldo positivo: c'è la barra delle quote
+    void laPaginaDeiContiMostraLeCardEGliUltimiMovimenti() throws Exception {
+        var coppia = prova.nuovaCoppia("50.00");
+        String descrizione = "Lotteria " + UUID.randomUUID().toString().substring(0, 8);
+        mvc.perform(post("/cassa/conti/{id}/entrata", coppia.cassa()).with(csrf())
+                        .with(user(utente(PERMESSO_CASSA)))
+                        .param("clientUuid", UUID.randomUUID().toString())
+                        .param("importo", "12.00")
+                        .param("data", LocalDate.now().toString())
+                        .param("categoriaId", String.valueOf(categorie.selezionabili(TipoMovimento.ENTRATA).getFirst().id()))
+                        .param("descrizione", descrizione))
+                .andExpect(status().is3xxRedirection());
+
         mvc.perform(get("/cassa/conti").with(user(utente("CASSA_LETTURA"))))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("barra-quote")))
-                .andExpect(content().string(containsString("data-etichetta=\"Cassa di prova")))
-                .andExpect(content().string(containsString("Totale della Pro Loco")))
-                .andExpect(content().string(containsString("/cassa/conti/" + fisso(Conto.BANCA))));
-        // Chi vede solo alcuni conti vede il totale dei suoi
+                .andExpect(content().string(containsString("/cassa/conti/" + fisso(Conto.BANCA))))
+                .andExpect(content().string(containsString("Ultimi movimenti")))
+                .andExpect(content().string(containsString(descrizione)))
+                .andExpect(content().string(containsString("/cassa/giustificativi")))
+                .andExpect(content().string(not(containsString("Totale"))));
+        // Chi vede solo alcuni conti non vede i movimenti degli altri
         mvc.perform(get("/cassa/conti").with(user(utente("CONTO_CASSA", "CONTO_BANCA"))))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Totale dei tuoi conti")))
-                .andExpect(content().string(not(containsString("Cassa di prova"))));
+                .andExpect(content().string(not(containsString("Cassa di prova"))))
+                .andExpect(content().string(not(containsString(descrizione))));
+    }
+
+    @Test
+    void gliUltimiMovimentiSonoVistiDalContoDaCuiSiRegistrano() {
+        var coppia = prova.nuovaCoppia("100.00");
+        long giroconto = jdbc.sql("""
+                INSERT INTO movimenti (client_uuid, data, importo, conto_da, conto_a, registrato_da)
+                VALUES (:u, :d, 30, :da, :a, :utente) RETURNING id
+                """)
+                .param("u", UUID.randomUUID()).param("d", INIZIO.plusDays(2))
+                .param("da", coppia.cassa()).param("a", coppia.altro()).param("utente", prova.idAmministratore())
+                .query(Long.class).single();
+
+        var entrambi = movimenti.ultimi(List.of(coppia.cassa(), coppia.altro()), 10);
+        assertThat(entrambi).singleElement().satisfies(m -> {
+            assertThat(m.id()).isEqualTo(giroconto);
+            assertThat(m.importo()).isEqualByComparingTo("-30");
+            assertThat(m.titolo()).startsWith("Verso Altro conto di prova");
+        });
+        // Chi vede solo il conto di arrivo lo vede in arrivo
+        assertThat(movimenti.ultimi(List.of(coppia.altro()), 10)).singleElement().satisfies(m -> {
+            assertThat(m.importo()).isEqualByComparingTo("30");
+            assertThat(m.titolo()).startsWith("Da Cassa di prova");
+        });
     }
 
     @Test

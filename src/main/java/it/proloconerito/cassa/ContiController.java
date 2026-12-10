@@ -2,7 +2,6 @@ package it.proloconerito.cassa;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -24,7 +23,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import it.proloconerito.sicurezza.UtenteAutenticato;
 import it.proloconerito.web.ErroriDatabase;
-import it.proloconerito.web.Formato;
 
 /** Elenco dei conti, pagina di un conto e sue impostazioni. I permessi sono per conto: vedi AccessoConti. */
 @Controller
@@ -35,22 +33,22 @@ public class ContiController {
     private final MovimentiRepository movimenti;
     private final AccessoConti accesso;
     private final CalendarioCassa calendario;
-    private final Formato formato;
+
+    /** Quanti movimenti recenti mostra la pagina dei conti. */
+    static final int ULTIMI_MOVIMENTI = 10;
 
     public ContiController(ContiRepository conti, MovimentiRepository movimenti, AccessoConti accesso,
-                           CalendarioCassa calendario, Formato formato) {
-        this.formato = formato;
+                           CalendarioCassa calendario) {
         this.conti = conti;
         this.movimenti = movimenti;
         this.accesso = accesso;
         this.calendario = calendario;
     }
 
-    /** Con un solo conto visibile si va dritti al conto. */
+    /** I conti visibili con gli ultimi movimenti. Con un solo conto visibile si va dritti al conto. */
     @GetMapping
     public String elenco(@AuthenticationPrincipal UtenteAutenticato utente, Model model) {
-        List<Conto> tutti = conti.tutti();
-        List<Conto> visibili = tutti.stream()
+        List<Conto> visibili = conti.tutti().stream()
                 .filter(c -> accesso.puoVedere(c, utente))
                 .toList();
         if (visibili.isEmpty()) {
@@ -59,11 +57,10 @@ public class ContiController {
         if (visibili.size() == 1) {
             return "redirect:/cassa/conti/" + visibili.getFirst().id();
         }
-        RiepilogoConti r = RiepilogoConti.di(visibili, tutti.size());
-        model.addAttribute("r", r);
-        // Testo del fumetto sui segmenti della barra (Thymeleaf non permette espressioni negli attributi data-*)
-        model.addAttribute("etichette", r.conti().stream().collect(Collectors.toMap(Conto::id,
-                c -> c.nome() + " · " + formato.euro(c.saldo()) + " (" + formato.percentuale(r.quota(c)) + ")")));
+        model.addAttribute("conti", visibili);
+        model.addAttribute("daCompletare", visibili.stream()
+                .collect(Collectors.toMap(Conto::id, c -> movimenti.quantiDaCompletare(c.id()))));
+        model.addAttribute("ultimi", movimenti.ultimi(visibili.stream().map(Conto::id).toList(), ULTIMI_MOVIMENTI));
         return "cassa/conti";
     }
 
@@ -113,17 +110,7 @@ public class ContiController {
         if (primo.isAfter(ultimo)) {
             primo = ultimo;
         }
-        YearMonth scelto = ultimo;
-        if (mese != null) {
-            try {
-                YearMonth richiesto = YearMonth.parse(mese);
-                if (!richiesto.isBefore(primo) && !richiesto.isAfter(ultimo)) {
-                    scelto = richiesto;
-                }
-            } catch (DateTimeParseException e) {
-                // mese non valido: si resta su quello corrente
-            }
-        }
+        YearMonth scelto = Mesi.scelto(mese, primo, ultimo);
         LocalDate inizio = scelto.atDay(1);
         return EstrattoMese.costruisci(scelto, movimenti.saldoAl(conto.id(), inizio.minusDays(1)),
                 movimenti.traDate(conto.id(), inizio, scelto.atEndOfMonth()), primo, ultimo);

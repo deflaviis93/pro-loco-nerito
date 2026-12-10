@@ -156,7 +156,7 @@ body::before {
     background: var(--pl-striscia);
 }
 
-h1, h2, h3, .totale-hero, .offcanvas-title {
+h1, h2, h3, .offcanvas-title {
     font-family: var(--pl-titoli);
     font-weight: 700;
     letter-spacing: -.01em;

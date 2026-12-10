@@ -10,27 +10,9 @@
         <h1 class="h4 mb-3">Conti</h1>
         <div th:replace="~{componenti :: messaggi}"></div>
 
-        <!-- Totale: il numero con cui si apre la pagina -->
-        <section class="mb-4" aria-labelledby="titolo-totale">
-            <div id="titolo-totale" class="text-body-secondary"
-                 th:text="${r.completo} ? 'Totale della Pro Loco' : 'Totale dei tuoi conti'">Totale della Pro Loco</div>
-            <div class="totale-hero" th:text="${@formato.euro(r.totale)}">2.315,40 €</div>
-
-            <!-- Come si divide il totale: barra sottile, le card sotto fanno da legenda -->
-            <div th:if="${r.conBarra()}" class="barra-quote mt-2" role="img"
-                 aria-label="Divisione del totale tra i conti: le quote sono indicate in ogni conto qui sotto">
-                <th:block th:each="c : ${r.conti}">
-                    <span th:if="${c.saldo.signum() > 0}" class="segmento" tabindex="0"
-                          th:classappend="'serie-' + ${c.serie()}"
-                          th:style="'flex-grow:' + ${c.saldo}"
-                          th:data-etichetta="${etichette[c.id]}"></span>
-                </th:block>
-            </div>
-        </section>
-
         <!-- Una card per conto: si tocca per entrare -->
-        <div class="row row-cols-1 row-cols-sm-2 g-3 mb-4">
-            <div class="col" th:each="c : ${r.conti}">
+        <div class="row row-cols-1 row-cols-sm-2 g-3 mb-3">
+            <div class="col" th:each="c : ${conti}">
                 <div class="card h-100 card-conto">
                     <div class="card-body">
                         <div class="d-flex align-items-center gap-2 mb-2">
@@ -39,15 +21,34 @@
                                th:href="@{/cassa/conti/{id}(id=${c.id})}" th:text="${c.nome}">Cassa</a>
                         </div>
                         <div class="fs-4 fw-semibold text-nowrap" th:text="${@formato.euro(c.saldo)}">81,60 €</div>
-                        <div class="small text-body-secondary d-flex align-items-center gap-1">
-                            <span class="swatch" th:classappend="'serie-' + ${c.serie()}" aria-hidden="true"></span>
-                            <span th:if="${r.conBarra()}" th:text="${@formato.percentuale(r.quota(c))} + ' del totale'">4% del totale</span>
-                            <span th:unless="${r.conBarra()}" th:text="${c.contanti()} ? 'Contanti' : 'Banca'">Contanti</span>
+                        <div class="small text-danger" th:if="${daCompletare[c.id] > 0}">
+                            <i class="bi bi-receipt"></i>
+                            <span th:text="${daCompletare[c.id] == 1} ? '1 spesa senza giustificativo' : ${daCompletare[c.id]} + ' spese senza giustificativo'">
+                                3 spese senza giustificativo</span>
                         </div>
+                        <div class="small text-body-secondary" th:unless="${daCompletare[c.id] > 0}"
+                             th:text="${c.contanti()} ? 'Contanti' : 'Banca'">Contanti</div>
                     </div>
                 </div>
             </div>
         </div>
+
+        <a th:href="@{/cassa/giustificativi}" class="btn btn-outline-secondary w-100 mb-4">
+            <i class="bi bi-receipt me-1"></i>Scontrini e fatture</a>
+
+        <!-- Ultimi movimenti di tutti i conti visibili -->
+        <section aria-labelledby="titolo-ultimi">
+            <h2 id="titolo-ultimi" class="h6 mb-1">Ultimi movimenti</h2>
+            <p class="text-body-secondary" th:if="${ultimi.isEmpty()}">Nessun movimento registrato.</p>
+            <ul class="list-unstyled mb-0">
+                <th:block th:each="m : ${ultimi}">
+                    <li class="small text-uppercase text-body-secondary fw-semibold border-bottom pb-1 mt-3 mb-1"
+                        th:if="${mStat.first or ultimi[mStat.index - 1].data != m.data}"
+                        th:text="${@formato.giorno(m.data)}">venerdì 4 dicembre</li>
+                    <li th:replace="~{componenti :: movimento(${m}, true)}"></li>
+                </th:block>
+            </ul>
+        </section>
     </main>
 </div>
 <th:block th:replace="~{componenti :: script}"></th:block>

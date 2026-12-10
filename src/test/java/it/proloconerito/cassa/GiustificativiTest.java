@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -265,5 +266,50 @@ class GiustificativiTest {
                 WHERE giustificativo_id IN (SELECT id FROM giustificativi WHERE movimento_id = :m)
                 """).param("m", id).update())
                 .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void lArchivioMostraGliScontriniDeiContiVisibili() throws Exception {
+        var coppia = prova.nuovaCoppia("100.00");
+        UUID uuid = UUID.randomUUID();
+        mvc.perform(spesa(coppia.cassa(), uuid, file("scontrino.jpg", JPEG), file("retro.pdf", PDF)))
+                .andExpect(status().is3xxRedirection());
+        long id = movimento(uuid);
+        long numero = jdbc.sql("SELECT numero_prog FROM giustificativi WHERE movimento_id = :m").param("m", id)
+                .query(Long.class).single();
+        String mese = YearMonth.from(CassaDiProva.INIZIO.plusDays(1)).toString();
+
+        mvc.perform(get("/cassa/giustificativi").param("mese", mese).param("conto", String.valueOf(coppia.cassa()))
+                        .with(user(utente(CassaDiProva.PERMESSO_CASSA))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/cassa/movimenti/" + id + "\"")))
+                .andExpect(content().string(containsString("N. " + numero)))
+                .andExpect(content().string(containsString("Bolletta luce di prova")))
+                .andExpect(content().string(containsString("2 pagine")))
+                .andExpect(content().string(containsString("/cassa/movimenti/" + id + "/file/")));
+        // Tutti i conti, per chi ha la lettura
+        mvc.perform(get("/cassa/giustificativi").param("mese", mese).with(user(utente("CASSA_LETTURA"))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/cassa/movimenti/" + id + "\"")));
+        // Chi gestisce un altro conto non lo vede, e non può chiedere quel conto
+        mvc.perform(get("/cassa/giustificativi").param("mese", mese)
+                        .with(user(utente(CassaDiProva.PERMESSO_ALTRO))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("href=\"/cassa/movimenti/" + id + "\""))));
+        mvc.perform(get("/cassa/giustificativi").param("conto", String.valueOf(coppia.cassa()))
+                        .with(user(utente(CassaDiProva.PERMESSO_ALTRO))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/cassa/giustificativi").with(user(utente("PUNTO_INCONTRO"))))
+                .andExpect(status().isForbidden());
+
+        // Annullato, sparisce
+        long giustificativo = jdbc.sql("SELECT id FROM giustificativi WHERE movimento_id = :m").param("m", id)
+                .query(Long.class).single();
+        mvc.perform(post("/cassa/movimenti/" + id + "/giustificativi/" + giustificativo + "/annulla")
+                        .with(csrf()).with(user(utente(CassaDiProva.PERMESSO_CASSA))))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/cassa/giustificativi").param("mese", mese).param("conto", String.valueOf(coppia.cassa()))
+                        .with(user(utente(CassaDiProva.PERMESSO_CASSA))))
+                .andExpect(content().string(containsString("Nessun giustificativo in questo mese")));
     }
 }

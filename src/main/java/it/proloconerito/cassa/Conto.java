@@ -23,21 +23,6 @@ public record Conto(
     public static final String CASSA = "CASSA";
     public static final String BANCA = "BANCA";
 
-    /**
-     * Colore del conto nei grafici (2, 3; 0 per i conti dei test): segue il conto,
-     * non la sua posizione, così non cambia se cambiano i saldi.
-     */
-    public int serie() {
-        if (codice == null) {
-            return 0;
-        }
-        return switch (codice) {
-            case CASSA -> 2;
-            case BANCA -> 3;
-            default -> 0;
-        };
-    }
-
     /** Icona Bootstrap del conto. */
     public String icona() {
         return contanti() ? "bi-cash-stack" : "bi-bank";

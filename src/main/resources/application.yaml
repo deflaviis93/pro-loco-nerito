@@ -1,0 +1,110 @@
+spring:
+  application:
+    name: pro-loco-nerito
+  profiles:
+    default: dev
+
+  # Runtime: utente applicativo, senza DELETE su movimenti e chiusure
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/proloconerito}
+    username: ${DB_APP_USER:proloco_app}
+    password: ${DB_APP_PASSWORD}
+
+  # Migrazioni: proprietario dello schema
+  flyway:
+    user: ${DB_OWNER_USER:proloco_owner}
+    password: ${DB_OWNER_PASSWORD}
+    placeholders:
+      app_user: ${DB_APP_USER:proloco_app}
+
+  thymeleaf:
+    cache: true
+
+  # File statici in cache nel browser. I link @{...} dei template (e gli url() dei CSS)
+  # contengono l'impronta del contenuto (tema-<hash>.css): se il file cambia cambia anche
+  # l'indirizzo, quindi non si vede mai una versione vecchia. Quelli senza impronta (icone
+  # citate dal manifest) si aggiornano al massimo dopo la durata qui sotto.
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 7d
+      chain:
+        strategy:
+          content:
+            enabled: true
+            # Non il manifest: il suo indirizzo resta fisso per l'app installata
+            paths: /css/**,/js/**,/fonts/**,/img/**,/webjars/**
+
+  # File caricati: per file come DocumentiService e GiustificativiService.DIMENSIONE_MASSIMA;
+  # per richiesta di più, perché un giustificativo può avere più pagine
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 50MB
+
+  # Email dell'app (inviti, reset password). Produzione: SMTP Aruba, smtps.aruba.it:465
+  # con la casella noreply@. Senza MAIL_HOST l'invio fallisce con un messaggio chiaro.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:465}
+    protocol: ${MAIL_PROTOCOL:smtps}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtps.auth: true
+      mail.smtps.connectiontimeout: 10000
+      mail.smtps.timeout: 10000
+      mail.smtps.writetimeout: 10000
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+server:
+  forward-headers-strategy: framework   # dietro Cloudflare Tunnel
+  servlet:
+    session:
+      cookie:
+        same-site: lax
+        secure: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  # Il server di posta non decide se l'app è in salute (né il deploy)
+  health:
+    mail:
+      enabled: false
+
+# Primo amministratore: usato solo se la tabella utenti è vuota
+proloco:
+  admin:
+    username: ${PROLOCO_ADMIN_USERNAME:}
+    email: ${PROLOCO_ADMIN_EMAIL:}
+    nome: ${PROLOCO_ADMIN_NOME:}
+    cognome: ${PROLOCO_ADMIN_COGNOME:}
+    password: ${PROLOCO_ADMIN_PASSWORD:}
+  # Archivio dei file (documenti): bucket privato su Oracle Object Storage (API S3).
+  # Senza le variabili S3 l'app parte, ma caricamento e download danno un messaggio d'errore.
+  archivio:
+    tipo: ${ARCHIVIO_TIPO:s3}
+    s3:
+      endpoint: ${ARCHIVIO_S3_ENDPOINT:}
+      regione: ${ARCHIVIO_S3_REGIONE:}
+      bucket: ${ARCHIVIO_S3_BUCKET:}
+      access-key: ${ARCHIVIO_S3_ACCESS_KEY:}
+      secret-key: ${ARCHIVIO_S3_SECRET_KEY:}
+  email:
+    mittente: ${PROLOCO_EMAIL_MITTENTE:}
+    # Indirizzo pubblico dell'app, per i link nelle email (es. https://cassa.example.org)
+    url-base: ${PROLOCO_EMAIL_URL_BASE:http://localhost:8080}
+
+# Date nei form in formato ISO (aaaa-mm-gg), quello dei campi <input type="date">
+spring.mvc.format.date: iso

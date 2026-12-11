@@ -1,0 +1,281 @@
+/* =====================================================================
+   Tema Pro Loco Nerito: gli stessi colori, font e forme del sito della
+   Pro Loco, applicati sopra Bootstrap (si caricano dopo bootstrap.min.css).
+   - blu, giallo, verde, rosso dal logo; sfondo "carta"
+   - verde e rosso sono un tono più scuri di quelli del sito per il testo
+     piccolo (importi): contrasto almeno 4,5:1 sulla carta
+   - font ospitati qui (non da Google: niente IP dei visitatori a terzi),
+     licenza SIL OFL 1.1 accanto ai file in /fonts
+   ===================================================================== */
+
+@font-face {
+    font-family: "Plus Jakarta Sans";
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("../fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Fraunces";
+    font-style: normal;
+    font-weight: 600 700;
+    font-display: swap;
+    src: url("../fonts/fraunces-latin.woff2") format("woff2");
+}
+
+/* Colori del sito, uguali in chiaro e scuro (decorazioni) */
+:root {
+    --pl-blu: #2f55a8;
+    --pl-blu-scuro: #1f3f86;
+    --pl-notte: #13285a;
+    --pl-giallo: #f4b400;
+    --pl-verde: #2e9e4f;
+    --pl-rosso: #e0262f;
+    --pl-striscia: linear-gradient(90deg,
+        var(--pl-giallo) 0 25%, var(--pl-verde) 25% 50%, var(--pl-blu) 50% 75%, var(--pl-rosso) 75%);
+
+    --bs-body-font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --pl-titoli: Fraunces, Georgia, serif;
+    --bs-border-radius: .625rem;
+    --bs-border-radius-lg: 1.125rem;   /* 18px come le card del sito */
+}
+
+/* ---------- Chiaro ---------- */
+:root, [data-bs-theme="light"] {
+    --pl-pagina: #fbf8f2;              /* carta */
+    --pl-testo-pulsante: #fff;
+
+    --bs-body-color: #1b2236;
+    --bs-body-color-rgb: 27, 34, 54;
+    --bs-body-bg: #fff;                /* card, menu, campi: bianchi sulla carta */
+    --bs-body-bg-rgb: 255, 255, 255;
+    --bs-tertiary-bg: #fbf8f2;
+    --bs-tertiary-bg-rgb: 251, 248, 242;
+    --bs-secondary-bg: #f1ece2;
+    --bs-secondary-color: #5d6579;
+    --bs-emphasis-color: #1b2236;
+    --bs-border-color: #e6e0d4;
+
+    --bs-primary: #2f55a8;
+    --bs-primary-rgb: 47, 85, 168;
+    --bs-primary-text-emphasis: #1f3f86;
+    --bs-primary-bg-subtle: #e3eaf7;
+    --bs-primary-border-subtle: #b7c7e8;
+
+    --bs-success: #23803f;
+    --bs-success-rgb: 35, 128, 63;
+    --bs-success-text-emphasis: #17562a;
+    --bs-success-bg-subtle: #e1f2e6;
+    --bs-success-border-subtle: #a8d8b5;
+
+    --bs-danger: #c81e27;
+    --bs-danger-rgb: 200, 30, 39;
+    --bs-danger-text-emphasis: #8a1219;
+    --bs-danger-bg-subtle: #fbe3e4;
+    --bs-danger-border-subtle: #f0aeb1;
+
+    --bs-warning: #f4b400;
+    --bs-warning-rgb: 244, 180, 0;
+    --bs-warning-text-emphasis: #6b4f00;
+    --bs-warning-bg-subtle: #fdf1cc;
+    --bs-warning-border-subtle: #f9dc80;
+
+    --bs-link-color: #2f55a8;
+    --bs-link-color-rgb: 47, 85, 168;
+    --bs-link-hover-color: #1f3f86;
+    --bs-link-hover-color-rgb: 31, 63, 134;
+    --bs-focus-ring-color: rgba(47, 85, 168, .3);
+}
+
+/* ---------- Scuro: la notte blu del sito ---------- */
+[data-bs-theme="dark"] {
+    --pl-pagina: #0b1530;
+    --pl-testo-pulsante: #0b1530;
+
+    --bs-body-color: #e8ebf3;
+    --bs-body-color-rgb: 232, 235, 243;
+    --bs-body-bg: #111d3d;
+    --bs-body-bg-rgb: 17, 29, 61;
+    --bs-tertiary-bg: #0b1530;
+    --bs-tertiary-bg-rgb: 11, 21, 48;
+    --bs-secondary-bg: #1a2850;
+    --bs-secondary-color: #a3abc0;
+    --bs-emphasis-color: #fff;
+    --bs-border-color: #2a3760;
+
+    --bs-primary: #7fa3ff;
+    --bs-primary-rgb: 127, 163, 255;
+    --bs-primary-text-emphasis: #a9c1ff;
+    --bs-primary-bg-subtle: #1b2d5c;
+    --bs-primary-border-subtle: #2f4785;
+
+    --bs-success: #5fd383;
+    --bs-success-rgb: 95, 211, 131;
+    --bs-success-text-emphasis: #8ce3a6;
+    --bs-success-bg-subtle: #133a24;
+    --bs-success-border-subtle: #1f5c37;
+
+    --bs-danger: #ff6b70;
+    --bs-danger-rgb: 255, 107, 112;
+    --bs-danger-text-emphasis: #ff9da0;
+    --bs-danger-bg-subtle: #4a1619;
+    --bs-danger-border-subtle: #7a2328;
+
+    --bs-warning: #f4b400;
+    --bs-warning-rgb: 244, 180, 0;
+    --bs-warning-text-emphasis: #ffd75e;
+    --bs-warning-bg-subtle: #3d2f05;
+    --bs-warning-border-subtle: #6b5208;
+
+    --bs-link-color: #7fa3ff;
+    --bs-link-color-rgb: 127, 163, 255;
+    --bs-link-hover-color: #a9c1ff;
+    --bs-link-hover-color-rgb: 169, 193, 255;
+    --bs-focus-ring-color: rgba(127, 163, 255, .35);
+}
+
+/* ---------- Pagina ---------- */
+/* Anche html ha il colore della carta: è quello che si vede sotto la barra dei gesti
+   del telefono e quando si "tira" la pagina oltre la fine */
+html, body {
+    background-color: var(--pl-pagina);
+}
+/* Con viewport-fit=cover la pagina passa sotto barra di stato e barra dei gesti:
+   il contenuto resta fuori dalle zone che coprono (0 dove non ci sono) */
+body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+/* La striscia a quattro colori del sito, in cima a ogni pagina */
+body::before {
+    content: "";
+    display: block;
+    height: 4px;
+    background: var(--pl-striscia);
+}
+
+h1, h2, h3, .offcanvas-title {
+    font-family: var(--pl-titoli);
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+
+/* Elenchi direttamente sulla carta */
+.list-group-flush {
+    --bs-list-group-bg: transparent;
+}
+
+.card {
+    --bs-card-border-radius: var(--bs-border-radius-lg);
+    --bs-card-inner-border-radius: calc(var(--bs-border-radius-lg) - 1px);
+}
+
+/* ---------- Pulsanti: a pillola, come sul sito ---------- */
+.btn {
+    --bs-btn-border-radius: 40px;
+    --bs-btn-font-weight: 600;
+}
+.btn-sm { --bs-btn-border-radius: 40px; }
+.btn-lg { --bs-btn-border-radius: 40px; }
+
+.btn-primary, .btn-success, .btn-danger {
+    --bs-btn-color: var(--pl-testo-pulsante);
+    --bs-btn-hover-color: var(--pl-testo-pulsante);
+    --bs-btn-active-color: var(--pl-testo-pulsante);
+    --bs-btn-disabled-color: var(--pl-testo-pulsante);
+}
+.btn-primary {
+    --bs-btn-bg: var(--bs-primary);
+    --bs-btn-border-color: var(--bs-primary);
+    --bs-btn-hover-bg: var(--bs-primary-text-emphasis);
+    --bs-btn-hover-border-color: var(--bs-primary-text-emphasis);
+    --bs-btn-active-bg: var(--bs-primary-text-emphasis);
+    --bs-btn-active-border-color: var(--bs-primary-text-emphasis);
+    --bs-btn-disabled-bg: var(--bs-primary);
+    --bs-btn-disabled-border-color: var(--bs-primary);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+.btn-success {
+    --bs-btn-bg: var(--bs-success);
+    --bs-btn-border-color: var(--bs-success);
+    --bs-btn-hover-bg: var(--bs-success-text-emphasis);
+    --bs-btn-hover-border-color: var(--bs-success-text-emphasis);
+    --bs-btn-active-bg: var(--bs-success-text-emphasis);
+    --bs-btn-active-border-color: var(--bs-success-text-emphasis);
+    --bs-btn-disabled-bg: var(--bs-success);
+    --bs-btn-disabled-border-color: var(--bs-success);
+    --bs-btn-focus-shadow-rgb: var(--bs-success-rgb);
+}
+.btn-danger {
+    --bs-btn-bg: var(--bs-danger);
+    --bs-btn-border-color: var(--bs-danger);
+    --bs-btn-hover-bg: var(--bs-danger-text-emphasis);
+    --bs-btn-hover-border-color: var(--bs-danger-text-emphasis);
+    --bs-btn-active-bg: var(--bs-danger-text-emphasis);
+    --bs-btn-active-border-color: var(--bs-danger-text-emphasis);
+    --bs-btn-disabled-bg: var(--bs-danger);
+    --bs-btn-disabled-border-color: var(--bs-danger);
+    --bs-btn-focus-shadow-rgb: var(--bs-danger-rgb);
+}
+.btn-outline-primary {
+    --bs-btn-color: var(--bs-primary);
+    --bs-btn-border-color: var(--bs-primary);
+    --bs-btn-hover-color: var(--pl-testo-pulsante);
+    --bs-btn-hover-bg: var(--bs-primary);
+    --bs-btn-hover-border-color: var(--bs-primary);
+    --bs-btn-active-color: var(--pl-testo-pulsante);
+    --bs-btn-active-bg: var(--bs-primary);
+    --bs-btn-active-border-color: var(--bs-primary);
+    --bs-btn-disabled-color: var(--bs-primary);
+    --bs-btn-disabled-border-color: var(--bs-primary);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+.btn-outline-success {
+    --bs-btn-color: var(--bs-success);
+    --bs-btn-border-color: var(--bs-success);
+    --bs-btn-hover-color: var(--pl-testo-pulsante);
+    --bs-btn-hover-bg: var(--bs-success);
+    --bs-btn-hover-border-color: var(--bs-success);
+    --bs-btn-active-color: var(--pl-testo-pulsante);
+    --bs-btn-active-bg: var(--bs-success);
+    --bs-btn-active-border-color: var(--bs-success);
+    --bs-btn-focus-shadow-rgb: var(--bs-success-rgb);
+}
+.btn-outline-danger {
+    --bs-btn-color: var(--bs-danger);
+    --bs-btn-border-color: var(--bs-danger);
+    --bs-btn-hover-color: var(--pl-testo-pulsante);
+    --bs-btn-hover-bg: var(--bs-danger);
+    --bs-btn-hover-border-color: var(--bs-danger);
+    --bs-btn-active-color: var(--pl-testo-pulsante);
+    --bs-btn-active-bg: var(--bs-danger);
+    --bs-btn-active-border-color: var(--bs-danger);
+    --bs-btn-focus-shadow-rgb: var(--bs-danger-rgb);
+}
+
+/* ---------- Menu ---------- */
+.nav-pills {
+    --bs-nav-pills-border-radius: 40px;
+    --bs-nav-pills-link-active-color: var(--pl-testo-pulsante);
+    --bs-nav-pills-link-active-bg: var(--bs-primary);
+}
+.nav-pills .nav-link {
+    color: var(--bs-body-color);
+    font-weight: 500;
+}
+.nav-pills .nav-link:not(.active):hover {
+    background: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary-text-emphasis);
+}
+
+/* ---------- Campi dei form ---------- */
+.form-control:focus, .form-select:focus, .form-check-input:focus {
+    border-color: var(--bs-primary-border-subtle);
+    box-shadow: 0 0 0 .25rem var(--bs-focus-ring-color);
+}
+.form-check-input:checked {
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary);
+}

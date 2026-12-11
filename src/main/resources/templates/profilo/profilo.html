@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Profilo')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <h1 class="visually-hidden">Il mio profilo</h1>
+        <div th:replace="~{componenti :: messaggi}"></div>
+
+        <!-- Dati del libro soci: in sola lettura -->
+        <section class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3" th:text="${s.nome} + ' ' + ${s.cognome}">Mario Rossi</h2>
+                <dl class="row small mb-2">
+                    <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Email</dt>
+                    <dd class="col-7 col-sm-8 text-break" th:text="${s.email} ?: '—'">mario@example.org</dd>
+                    <th:block th:if="${s.username}">
+                        <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Nome utente</dt>
+                        <dd class="col-7 col-sm-8" th:text="${s.username}">admin</dd>
+                    </th:block>
+                    <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Codice fiscale</dt>
+                    <dd class="col-7 col-sm-8 font-monospace" th:text="${s.codiceFiscale} ?: '—'">RSSMRA85T10A562S</dd>
+                    <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Nascita</dt>
+                    <dd class="col-7 col-sm-8"
+                        th:text="${s.dataNascita == null and s.luogoNascita == null} ? '—' : (${@formato.data(s.dataNascita)} + (${s.luogoNascita} ? ' a ' + ${s.luogoNascita} : ''))">
+                        10/12/1985 a Roma</dd>
+                    <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Socio dal</dt>
+                    <dd class="col-7 col-sm-8" th:text="${s.dataAmmissione} ? ${@formato.data(s.dataAmmissione)} : '—'">01/01/2027</dd>
+                    <dt class="col-5 col-sm-4 fw-normal text-body-secondary">Ruoli</dt>
+                    <dd class="col-7 col-sm-8" th:text="${s.ruoli} ?: '—'">SOCIO</dd>
+                </dl>
+                <p class="small text-body-secondary mb-0">Per correggere questi dati chiedi a chi gestisce i soci
+                    (presidente, segretario o tesoriere).</p>
+            </div>
+        </section>
+
+        <!-- Recapiti -->
+        <section class="mb-4" id="recapiti">
+            <h2 class="h6">Recapiti</h2>
+            <form method="post" th:action="@{/profilo/recapiti}" th:object="${recapiti}" novalidate>
+                <div class="mb-3">
+                    <label for="telefono" class="form-label">Telefono</label>
+                    <input type="tel" class="form-control" th:field="*{telefono}" th:errorclass="is-invalid"
+                           maxlength="20" autocomplete="tel">
+                    <div class="invalid-feedback" th:errors="*{telefono}"></div>
+                </div>
+                <fieldset class="mb-3">
+                    <legend class="form-label fs-6 mb-2">Residenza</legend>
+                    <div class="mb-2">
+                        <label for="indirizzo" class="visually-hidden">Indirizzo</label>
+                        <input type="text" class="form-control" th:field="*{indirizzo}" th:errorclass="is-invalid"
+                               maxlength="120" placeholder="Indirizzo" autocomplete="street-address">
+                        <div class="invalid-feedback" th:errors="*{indirizzo}"></div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-3">
+                            <label for="cap" class="visually-hidden">CAP</label>
+                            <input type="text" class="form-control" th:field="*{cap}" th:errorclass="is-invalid"
+                                   maxlength="5" inputmode="numeric" placeholder="CAP" autocomplete="postal-code">
+                            <div class="invalid-feedback" th:errors="*{cap}"></div>
+                        </div>
+                        <div class="col-6">
+                            <label for="comune" class="visually-hidden">Comune</label>
+                            <input type="text" class="form-control" th:field="*{comune}" th:errorclass="is-invalid"
+                                   maxlength="60" placeholder="Comune" autocomplete="address-level2">
+                            <div class="invalid-feedback" th:errors="*{comune}"></div>
+                        </div>
+                        <div class="col-3">
+                            <label for="provincia" class="visually-hidden">Provincia</label>
+                            <input type="text" class="form-control text-uppercase" th:field="*{provincia}"
+                                   th:errorclass="is-invalid" maxlength="2" placeholder="Prov." autocomplete="off">
+                            <div class="invalid-feedback" th:errors="*{provincia}"></div>
+                        </div>
+                    </div>
+                </fieldset>
+                <button type="submit" class="btn btn-primary">Salva i recapiti</button>
+            </form>
+        </section>
+
+        <!-- Password -->
+        <section class="mb-4" id="password">
+            <h2 class="h6">Cambia password</h2>
+            <form method="post" th:action="@{/profilo/password}" th:object="${password}" novalidate>
+                <!-- Per i gestori di password: a quale account appartiene -->
+                <input type="text" class="d-none" name="username" th:value="${s.email} ?: ${s.username}"
+                       autocomplete="username" aria-hidden="true" tabindex="-1">
+                <div class="mb-3">
+                    <label for="attuale" class="form-label">Password attuale</label>
+                    <input type="password" class="form-control" th:field="*{attuale}" th:errorclass="is-invalid"
+                           autocomplete="current-password" required>
+                    <div class="invalid-feedback" th:errors="*{attuale}"></div>
+                </div>
+                <div class="mb-3">
+                    <label for="nuova" class="form-label">Nuova password</label>
+                    <input type="password" class="form-control" th:field="*{nuova}" th:errorclass="is-invalid"
+                           autocomplete="new-password" required>
+                    <div class="invalid-feedback" th:errors="*{nuova}"></div>
+                    <div class="form-text">Almeno 12 caratteri: va bene anche una frase.</div>
+                </div>
+                <div class="mb-3">
+                    <label for="conferma" class="form-label">Ripeti la nuova password</label>
+                    <input type="password" class="form-control" th:field="*{conferma}" th:errorclass="is-invalid"
+                           autocomplete="new-password" required>
+                    <div class="invalid-feedback" th:errors="*{conferma}"></div>
+                </div>
+                <button type="submit" class="btn btn-primary">Cambia password</button>
+            </form>
+        </section>
+
+        <!-- Dispositivi -->
+        <section class="mb-4" id="dispositivi">
+            <h2 class="h6">Dispositivi</h2>
+            <p class="small text-body-secondary">Con "Ricordami" l'app resta aperta sul dispositivo per 30 giorni
+                dall'ultimo uso. Se hai perso il telefono o sei entrato da un computer non tuo, esci da tutti:
+                dovrai rientrare con la password ovunque, anche qui.</p>
+            <form method="post" th:action="@{/profilo/esci-ovunque}">
+                <button type="submit" class="btn btn-outline-danger">
+                    <i class="bi bi-box-arrow-right me-1"></i>Esci da tutti i dispositivi</button>
+            </form>
+        </section>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

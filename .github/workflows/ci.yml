@@ -1,0 +1,243 @@
+# Integrazione continua, release e deploy.
+#
+#  - su ogni PR e push: test + build dell'immagine linux/arm64
+#  - su push a develop/main: l'immagine viene pubblicata su GHCR come :sha-<commit>
+#  - su push a develop, se test e build sono verdi: tag :staging e deploy dello staging
+#  - su push a main (ogni merge è una release), se test e build sono verdi:
+#    versione CalVer AAAA.M.N, tag :AAAA.M.N e :latest sulla stessa immagine,
+#    tag git vAAAA.M.N con GitHub Release; poi deploy della produzione, che parte
+#    solo dopo l'approvazione sull'environment "prod"
+#
+# I nomi dei job "test" e "dockerfile" sono i check obbligatori dei ruleset
+# main-rules e develop-rules: se li cambi, aggiorna anche quelli.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+# Su una PR, un nuovo push annulla l'esecuzione precedente. Sui push ogni esecuzione
+# ha il suo gruppo: un deploy in attesa di approvazione non deve bloccare (né far
+# cancellare) le esecuzioni successive. Release e deploy hanno la loro concorrenza.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMMAGINE: ghcr.io/deflaviis93/pro-loco-nerito
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # Testcontainers usa il Docker già presente sul runner (Postgres vero)
+      - name: Build e test
+        run: ./mvnw -B -ntp verify
+
+      - name: Report dei test
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: report-test
+          path: target/surefire-reports/
+          retention-days: 7
+
+  # Immagine per l'architettura della VM Oracle (ARM), costruita su un runner ARM nativo.
+  # Sulle PR si costruisce soltanto; sui push a develop/main si pubblica come :sha-<commit>.
+  dockerfile:
+    name: dockerfile
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Login a GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build immagine linux/arm64
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ env.IMMAGINE }}:sha-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-staging:
+    name: deploy-staging
+    needs: [test, dockerfile]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: staging
+      url: ${{ vars.URL_APP }}
+    permissions:
+      contents: read
+      packages: write
+    # Mai due deploy dello staging contemporaneamente; quello in corso non si interrompe
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - name: Login a GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag :staging
+        run: docker buildx imagetools create -t "$IMMAGINE:staging" "$IMMAGINE:sha-$GITHUB_SHA"
+
+      # La chiave dell'utente deploy ha una forced command sulla VM: può solo lanciare
+      # proloco-deploy staging. L'unico dato inviato è il tag dell'immagine.
+      # Host e porta stanno nei segreti per non comparire nei log pubblici.
+      - name: Deploy sulla VM
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_SSH_PORT: ${{ secrets.VM_SSH_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              -o ConnectTimeout=20 \
+              -p "${VM_SSH_PORT:-22}" \
+              "deploy@$VM_HOST" "sha-$GITHUB_SHA"
+
+  # Ogni merge su main è una release: promuove l'immagine già costruita e testata
+  # (:sha-<commit>), senza ricostruirla.
+  release:
+    name: release
+    needs: [test, dockerfile]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # tag git e GitHub Release
+      packages: write   # tag dell'immagine su GHCR
+    # Due release in fila non devono calcolare la stessa versione
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    outputs:
+      versione: ${{ steps.versione.outputs.versione }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # servono tutti i tag
+
+      # CalVer AAAA.M.N: N riparte da 0 ogni mese (mese di Roma, non UTC).
+      # Se il commit ha già una versione (job rilanciato) si riusa quella.
+      - name: Calcolo della versione
+        id: versione
+        run: |
+          GIA=$(git tag --points-at "$GITHUB_SHA" --list 'v[0-9]*' | head -n 1)
+          if [[ -n "$GIA" ]]; then
+            VERSIONE="${GIA#v}"
+          else
+            MESE=$(TZ=Europe/Rome date +%Y.%-m)
+            ULTIMO=$(git tag --list "v$MESE.*" | sed "s/^v$MESE\.//" | grep -E '^[0-9]+$' | sort -n | tail -n 1)
+            VERSIONE="$MESE.$(( ${ULTIMO:--1} + 1 ))"
+          fi
+          echo "Versione: $VERSIONE"
+          echo "versione=$VERSIONE" >> "$GITHUB_OUTPUT"
+
+      - name: Login a GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag dell'immagine
+        env:
+          VERSIONE: ${{ steps.versione.outputs.versione }}
+        run: |
+          docker buildx imagetools create \
+            -t "$IMMAGINE:$VERSIONE" -t "$IMMAGINE:latest" \
+            "$IMMAGINE:sha-$GITHUB_SHA"
+
+      # Crea anche il tag git vAAAA.M.N; le note elencano le PR dalla release precedente
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONE: ${{ steps.versione.outputs.versione }}
+        run: |
+          if gh release view "v$VERSIONE" >/dev/null 2>&1; then
+            echo "La release v$VERSIONE esiste già"
+          else
+            gh release create "v$VERSIONE" --target "$GITHUB_SHA" \
+              --title "$VERSIONE" --generate-notes
+          fi
+
+  # Parte solo dopo l'approvazione sull'environment "prod" (revisore obbligatorio),
+  # per scegliere quando riavviare: mai durante una serata.
+  deploy-prod:
+    name: deploy-prod
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: prod
+      url: ${{ vars.URL_APP }}
+    permissions: {}
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    steps:
+      # Stessa forma del deploy dello staging; la chiave di questo environment ha la
+      # forced command "proloco-deploy prod". L'unico dato inviato è la versione.
+      - name: Deploy sulla VM
+        env:
+          VERSIONE: ${{ needs.release.outputs.versione }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_SSH_PORT: ${{ secrets.VM_SSH_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              -o ConnectTimeout=20 \
+              -p "${VM_SSH_PORT:-22}" \
+              "deploy@$VM_HOST" "$VERSIONE"

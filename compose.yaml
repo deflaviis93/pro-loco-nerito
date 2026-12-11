@@ -1,0 +1,61 @@
+# Ambiente locale: database + applicazione.
+#   Solo il DB (app da IDE o ./mvnw spring-boot:run):  docker compose up -d db
+#   DB + app (ricostruisce l'immagine dal Dockerfile):  docker compose up -d --build
+#   Email dell'app in locale (Mailpit, web su http://localhost:8025):  docker compose up -d mailpit
+name: pro-loco-nerito
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      TZ: Europe/Rome
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-dati:/var/lib/postgresql/data
+      - ./docker/01-crea-utenti.sh:/docker-entrypoint-initdb.d/01-crea-utenti.sh:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    image: pro-loco-nerito:dev
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      PROLOCO_ADMIN_USERNAME: ${PROLOCO_ADMIN_USERNAME:-}
+      PROLOCO_ADMIN_EMAIL: ${PROLOCO_ADMIN_EMAIL:-}
+      PROLOCO_ADMIN_NOME: ${PROLOCO_ADMIN_NOME:-}
+      PROLOCO_ADMIN_COGNOME: ${PROLOCO_ADMIN_COGNOME:-}
+      PROLOCO_ADMIN_PASSWORD: ${PROLOCO_ADMIN_PASSWORD:-}
+      MAIL_HOST: mailpit
+      # Documenti su disco, nella home dell'utente del container (/app non è scrivibile)
+      ARCHIVIO_CARTELLA: /home/proloco/archivio
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  # Finto server di posta: raccoglie le email senza spedirle
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  db-dati:

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Conti')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <h1 class="visually-hidden">Conti</h1>
+        <div th:replace="~{componenti :: messaggi}"></div>
+
+        <!-- Saldi di partenza mai impostati: prima di cominciare vanno indicati -->
+        <div th:unless="${daImpostare.isEmpty()}" class="alert alert-info">
+            <div class="fw-semibold mb-1"><i class="bi bi-flag me-1"></i>Prima di cominciare</div>
+            <p class="small mb-2">Indica quanto c'era in ogni conto il giorno da cui cominci a registrare.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:each="c : ${daImpostare}" class="btn btn-sm btn-primary"
+                   th:href="@{/cassa/conti/{id}/partenza(id=${c.id})}">
+                    <i class="bi me-1" th:classappend="${c.icona()}"></i>Saldo di partenza:
+                    <span th:text="${c.nome}">Cassa</span></a>
+            </div>
+        </div>
+
+        <!-- Quanti soldi ha la Pro Loco: il totale e, sotto, dove sono -->
+        <div class="card mb-3">
+            <div class="card-body pb-2">
+                <th:block th:if="${conti.size() > 1}">
+                    <div class="small text-body-secondary">Totale</div>
+                    <div class="fs-2 fw-semibold text-nowrap mb-2" th:text="${@formato.euro(totale)}">2.115,40 €</div>
+                </th:block>
+                <ul class="list-unstyled mb-0">
+                    <li th:each="c : ${conti}" class="d-flex align-items-center gap-2 py-1"
+                        th:classappend="${conti.size() > 1} ? 'border-top'">
+                        <i class="bi text-body-secondary" th:classappend="${c.icona()}"></i>
+                        <a class="flex-grow-1 text-body text-decoration-none"
+                           th:href="@{/cassa/conti/movimenti(conto=${c.id})}" th:text="${c.nome}">Cassa contanti</a>
+                        <span class="fw-semibold text-nowrap" th:classappend="${conti.size() == 1} ? 'fs-4'"
+                              th:text="${@formato.euro(c.saldo)}">81,60 €</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Registrare: il conto si sceglie nel form -->
+        <div th:if="${puoRegistrare}" class="d-flex gap-2 mb-3">
+            <a th:href="@{/cassa/conti/spesa}" class="btn btn-outline-danger flex-fill">
+                <i class="bi bi-dash-lg me-1"></i>Spesa</a>
+            <a th:href="@{/cassa/conti/entrata}" class="btn btn-outline-success flex-fill">
+                <i class="bi bi-plus-lg me-1"></i>Entrata</a>
+            <a th:if="${puoGirare}" th:href="@{/cassa/conti/giroconto}" class="btn btn-outline-primary flex-fill">
+                <i class="bi bi-arrow-left-right me-1"></i>Giroconto</a>
+        </div>
+
+        <!-- Spese ancora senza scontrino o fattura (e senza motivo) -->
+        <a th:if="${daCompletare > 0}" th:href="@{/cassa/conti/da-completare}"
+           class="alert alert-warning d-flex align-items-center gap-2 py-2 text-decoration-none">
+            <i class="bi bi-receipt"></i>
+            <span class="flex-grow-1"
+                  th:text="${daCompletare == 1} ? '1 spesa senza giustificativo' : ${daCompletare} + ' spese senza giustificativo'">
+                3 spese senza giustificativo</span>
+            <i class="bi bi-chevron-right"></i>
+        </a>
+
+        <!-- Ultimi movimenti di tutti i conti visibili -->
+        <section aria-labelledby="titolo-ultimi" class="mb-3">
+            <h2 id="titolo-ultimi" class="h6 mb-1">Ultimi movimenti</h2>
+            <p class="text-body-secondary" th:if="${ultimi.isEmpty()}">Nessun movimento registrato.</p>
+            <ul class="list-unstyled mb-0">
+                <th:block th:each="m : ${ultimi}">
+                    <li class="small text-uppercase text-body-secondary fw-semibold border-bottom pb-1 mt-3 mb-1"
+                        th:if="${mStat.first or ultimi[mStat.index - 1].data != m.data}"
+                        th:text="${@formato.giorno(m.data)}">venerdì 4 dicembre</li>
+                    <li th:replace="~{componenti :: movimento(${m}, true)}"></li>
+                </th:block>
+            </ul>
+        </section>
+
+        <div class="d-flex flex-column flex-sm-row gap-2">
+            <a th:href="@{/cassa/conti/movimenti}" class="btn btn-outline-secondary flex-fill">
+                <i class="bi bi-calendar3 me-1"></i>Tutti i movimenti, mese per mese</a>
+            <a th:href="@{/cassa/giustificativi}" class="btn btn-outline-secondary flex-fill">
+                <i class="bi bi-receipt me-1"></i>Scontrini e fatture</a>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

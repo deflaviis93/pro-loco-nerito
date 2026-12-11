@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head('Scontrini e fatture')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="@{/cassa/conti}" class="small text-decoration-none d-inline-block mb-3">
+            <i class="bi bi-arrow-left"></i> Conti</a>
+        <h1 class="visually-hidden">Scontrini e fatture</h1>
+        <p class="text-body-secondary small mb-3">
+            Per data della spesa o dell'entrata. Il numero è quello scritto sull'originale.</p>
+
+        <!-- Navigazione per mese -->
+        <nav class="d-flex align-items-center justify-content-between mb-3" aria-label="Mese">
+            <a th:if="${precedente}" class="btn btn-link px-2" aria-label="Mese precedente"
+               th:href="@{/cassa/giustificativi(mese=${precedente},conto=${conto?.id})}">
+                <i class="bi bi-chevron-left"></i></a>
+            <span th:unless="${precedente}" class="btn btn-link px-2 disabled" aria-hidden="true">
+                <i class="bi bi-chevron-left"></i></span>
+            <h2 class="h6 mb-0" th:text="${@formato.mese(mese)}">Dicembre 2026</h2>
+            <a th:if="${successivo}" class="btn btn-link px-2" aria-label="Mese successivo"
+               th:href="@{/cassa/giustificativi(mese=${successivo},conto=${conto?.id})}">
+                <i class="bi bi-chevron-right"></i></a>
+            <span th:unless="${successivo}" class="btn btn-link px-2 disabled" aria-hidden="true">
+                <i class="bi bi-chevron-right"></i></span>
+        </nav>
+
+        <p class="text-body-secondary text-center" th:if="${giustificativi.isEmpty()}">
+            Nessun giustificativo in questo mese.</p>
+
+        <ul class="list-unstyled mb-0">
+            <th:block th:each="g : ${giustificativi}">
+                <li class="small text-uppercase text-body-secondary fw-semibold border-bottom pb-1 mt-3 mb-1"
+                    th:if="${gStat.first or giustificativi[gStat.index - 1].data != g.data}"
+                    th:text="${@formato.giorno(g.data)}">venerdì 4 dicembre</li>
+                <li class="giustificativo">
+                    <a th:href="@{/cassa/movimenti/{id}(id=${g.movimentoId})}"
+                       class="d-flex align-items-center gap-3 py-2 text-reset text-decoration-none">
+                        <span class="copertina">
+                            <img th:if="${g.copertina().immagine()}" loading="lazy" alt=""
+                                 th:src="@{/cassa/movimenti/{id}/file/{f}(id=${g.movimentoId},f=${g.copertina().id})}">
+                            <i th:unless="${g.copertina().immagine()}" class="bi bi-file-earmark-pdf"></i>
+                        </span>
+                        <span class="flex-grow-1 text-truncate">
+                            <span class="d-block text-truncate">
+                                <span class="fw-semibold" th:text="'N. ' + ${g.numeroProg}">N. 47</span>
+                                <span th:text="${g.titolo()}">Bolletta luce</span>
+                            </span>
+                            <span class="d-block small text-body-secondary text-truncate">
+                                <span th:text="${g.sottotitolo()}">Cassa · Utenze</span><span
+                                      th:if="${g.pagine.size() > 1}" th:text="' · ' + ${g.pagine.size()} + ' pagine'"> · 2 pagine</span>
+                            </span>
+                        </span>
+                        <span class="fw-semibold text-nowrap importo"
+                              th:classappend="${g.entrata()} ? 'importo-entrata' : 'importo-uscita'"
+                              th:text="${@formato.euroConSegno(g.importo)}">−42,50 €</span>
+                    </a>
+                </li>
+            </th:block>
+        </ul>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

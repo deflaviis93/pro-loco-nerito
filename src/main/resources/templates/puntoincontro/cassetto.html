@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head(${cassetto.nome})}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <h1 class="visually-hidden" th:text="${cassetto.nome}">Punto incontro</h1>
+        <div th:replace="~{componenti :: messaggi}"></div>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span>Nel cassetto</span>
+                    <span class="fs-4 fw-semibold text-nowrap" th:text="${@formato.euro(cassetto.contanti)}">52,40 €</span>
+                </div>
+                <div class="small text-body-secondary">
+                    <th:block th:if="${cassetto.ultimaSerata}">
+                        Ultimo conteggio <span th:text="${@formato.data(cassetto.ultimaSerata)}">03/12/2026</span>
+                    </th:block>
+                    <th:block th:unless="${cassetto.ultimaSerata}">Nessuna serata contata</th:block>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contanti di partenza mai impostati: prima del primo conteggio vanno indicati -->
+        <div th:if="${puoGestire and !cassetto.partenzaImpostata}" class="alert alert-info">
+            <div class="fw-semibold mb-1"><i class="bi bi-flag me-1"></i>Prima del primo conteggio</div>
+            <p class="small mb-2">Quanti contanti ci sono nel cassetto adesso?</p>
+            <a class="btn btn-sm btn-primary" th:href="@{/punto-incontro/{id}/partenza(id=${cassetto.id})}">
+                Indica i contanti di partenza</a>
+        </div>
+
+        <a th:if="${puoGestire}" th:href="@{/punto-incontro/{id}/conteggio(id=${cassetto.id})}"
+           class="btn btn-primary btn-lg w-100 mb-4">
+            <i class="bi bi-calculator me-1"></i>Conteggio di chiusura
+        </a>
+
+        <!-- Navigazione per mese, con i totali -->
+        <nav class="d-flex align-items-center justify-content-between mb-1" aria-label="Mese">
+            <a th:if="${m.precedente}" class="btn btn-link px-2" aria-label="Mese precedente"
+               th:href="@{/punto-incontro/{id}(id=${cassetto.id},mese=${m.precedente})}">
+                <i class="bi bi-chevron-left"></i></a>
+            <span th:unless="${m.precedente}" class="btn btn-link px-2 disabled" aria-hidden="true">
+                <i class="bi bi-chevron-left"></i></span>
+            <h2 class="h6 mb-0" th:text="${@formato.mese(m.mese)}">Dicembre 2026</h2>
+            <a th:if="${m.successivo}" class="btn btn-link px-2" aria-label="Mese successivo"
+               th:href="@{/punto-incontro/{id}(id=${cassetto.id},mese=${m.successivo})}">
+                <i class="bi bi-chevron-right"></i></a>
+            <span th:unless="${m.successivo}" class="btn btn-link px-2 disabled" aria-hidden="true">
+                <i class="bi bi-chevron-right"></i></span>
+        </nav>
+        <div class="d-flex flex-wrap justify-content-center column-gap-3 small text-body-secondary mb-3">
+            <span>Incassi <strong th:classappend="${m.incasso.signum() < 0} ? 'importo-uscita' : 'importo-entrata'"
+                    th:text="${@formato.euroConSegno(m.incasso)}">+1.240,00 €</strong></span>
+            <span th:text="${m.serate.size() == 1} ? '1 serata' : ${m.serate.size()} + ' serate'">12 serate</span>
+        </div>
+
+        <p class="text-body-secondary text-center" th:if="${m.vuoto()}">Nessuna serata contata in questo mese.</p>
+
+        <!-- Una riga per serata: quanto si è contato e l'incasso; toccandola, inizio, portato in cassa e rimasto -->
+        <div th:unless="${m.vuoto()}" class="serate">
+            <div class="row g-0 small text-body-secondary border-bottom pb-1">
+                <div class="col-3">Serata</div>
+                <div class="col-3 text-end">Banconote</div>
+                <div class="col-3 text-end">Monete</div>
+                <div class="col-3 text-end">Incasso</div>
+            </div>
+            <details th:each="s : ${m.serate}" class="border-bottom">
+                <summary class="row g-0 py-2 align-items-center">
+                    <div class="col-3 text-nowrap" th:text="${@formato.giornoBreve(s.data)}">ven 4 dic</div>
+                    <div class="col-3 text-end text-nowrap" th:text="${@formato.euro(s.banconote)}">235,00</div>
+                    <div class="col-3 text-end text-nowrap" th:text="${@formato.euro(s.monete)}">41,60</div>
+                    <div class="col-3 text-end text-nowrap fw-semibold"
+                         th:classappend="${s.incasso.signum() < 0} ? 'importo-uscita' : 'importo-entrata'"
+                         th:text="${s.incasso.signum() == 0} ? '—' : ${@formato.euroConSegno(s.incasso)}">+226,60</div>
+                </summary>
+                <dl class="row small ps-3 pb-2 mb-0">
+                    <dt class="col-6 fw-normal text-body-secondary">A inizio serata</dt>
+                    <dd class="col-6 text-end mb-0" th:text="${@formato.euro(s.inizio)}">50,00 €</dd>
+                    <dt class="col-6 fw-normal text-body-secondary">Portato in cassa</dt>
+                    <dd class="col-6 text-end mb-0" th:text="${s.versato.signum() == 0} ? '—' : ${@formato.euro(s.versato)}">195,00 €</dd>
+                    <dt class="col-6 fw-normal text-body-secondary">Rimasto nel cassetto</dt>
+                    <dd class="col-6 text-end mb-0" th:text="${@formato.euro(s.resta)}">81,60 €</dd>
+                    <dt class="col-6 fw-normal text-body-secondary">Contato da</dt>
+                    <dd class="col-6 text-end mb-0" th:text="${s.registratoDa}">Nome Cognome</dd>
+                    <dd class="col-12 mt-1 mb-0" th:if="${s.note}" th:text="${s.note}">Nota</dd>
+                </dl>
+            </details>
+        </div>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

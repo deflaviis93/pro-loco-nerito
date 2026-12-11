@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{componenti :: head(${documento} ? 'Modifica documento' : 'Carica un documento')}"></head>
+<body>
+<div th:replace="~{componenti :: avviso-ambiente}"></div>
+<div class="d-lg-flex min-vh-100">
+    <th:block th:replace="~{componenti :: menu}"></th:block>
+
+    <main class="flex-grow-1 p-3 p-lg-4 contenuto">
+        <a th:href="${documento} ? @{/documenti/{id}(id=${documento.id})} : @{/documenti}" class="small text-decoration-none d-inline-block mb-3">
+            <i class="bi bi-arrow-left"></i> <span th:text="${documento} ? ${documento.titolo} : 'Documenti'">Documenti</span></a>
+        <h1 class="visually-hidden" th:text="${documento} ? 'Modifica documento' : 'Carica un documento'">Carica un documento</h1>
+        <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
+
+        <form method="post" th:object="${form}" novalidate
+              th:action="${documento} ? @{/documenti/{id}(id=${documento.id})} : @{/documenti}"
+              th:attr="enctype=${documento} ? null : 'multipart/form-data'">
+
+            <div class="mb-3" th:unless="${documento}">
+                <label for="file" class="form-label">File (PDF o foto)</label>
+                <input type="file" class="form-control" id="file" name="file" required
+                       accept="application/pdf,image/jpeg,image/png"
+                       th:classappend="${erroreFile} ? 'is-invalid'"
+                       th:attr="data-dimensione-massima=${dimensioneMassima}">
+                <div class="invalid-feedback" th:text="${erroreFile}">Il file è troppo grande</div>
+                <div class="form-text">Al massimo 20 MB. Dopo il caricamento il file non si cambia.</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="titolo" class="form-label">Titolo</label>
+                <input type="text" class="form-control" th:field="*{titolo}" th:errorclass="is-invalid"
+                       maxlength="200" placeholder="es. Rendiconto per cassa 2027" required>
+                <div class="invalid-feedback" th:errors="*{titolo}"></div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-7">
+                    <label for="categoria" class="form-label">Categoria</label>
+                    <select class="form-select" th:field="*{categoria}" th:errorclass="is-invalid" required>
+                        <option value="">Scegli…</option>
+                        <option th:each="c : ${categorie}" th:value="${c}" th:text="${c.etichetta}">Statuto</option>
+                    </select>
+                    <div class="invalid-feedback" th:errors="*{categoria}"></div>
+                </div>
+                <div class="col-sm-5">
+                    <label for="dataDocumento" class="form-label">Data del documento</label>
+                    <input type="date" class="form-control" th:field="*{dataDocumento}" th:errorclass="is-invalid" required>
+                    <div class="invalid-feedback" th:errors="*{dataDocumento}"></div>
+                </div>
+            </div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6 mb-2">Chi può vederlo</legend>
+                <div class="form-check" th:each="v : ${visibilita}">
+                    <input class="form-check-input" type="radio" th:field="*{visibilita}" th:value="${v}"
+                           th:errorclass="is-invalid">
+                    <label class="form-check-label" th:for="${#ids.prev('visibilita')}" th:text="${v.etichetta}">Tutti i soci</label>
+                </div>
+                <div class="invalid-feedback d-block" th:errors="*{visibilita}"></div>
+            </fieldset>
+
+            <div class="mb-4">
+                <label for="descrizione" class="form-label">Descrizione <span class="text-body-secondary">(facoltativa)</span></label>
+                <textarea class="form-control" th:field="*{descrizione}" th:errorclass="is-invalid" rows="3"
+                          maxlength="2000"></textarea>
+                <div class="invalid-feedback" th:errors="*{descrizione}"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                <i class="bi me-1" th:classappend="${documento} ? 'bi-check-lg' : 'bi-upload'"></i>
+                <span th:text="${documento} ? 'Salva' : 'Carica'">Carica</span></button>
+        </form>
+    </main>
+</div>
+<th:block th:replace="~{componenti :: script}"></th:block>
+</body>
+</html>

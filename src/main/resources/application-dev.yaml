@@ -1,0 +1,37 @@
+# Profilo di sviluppo locale: legge le password dal file .env nella radice del progetto
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  thymeleaf:
+    cache: false
+  # Modifiche a CSS e JS visibili senza riavviare (l'impronta si ricalcola a ogni richiesta)
+  web:
+    resources:
+      chain:
+        cache: false
+  # In locale le email vanno a Mailpit (docker compose up -d mailpit): http://localhost:8025
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    protocol: ${MAIL_PROTOCOL:smtp}
+    properties:
+      mail.smtps.auth: false
+
+proloco:
+  # In locale i file stanno nella cartella dati/archivio (fuori dal repository).
+  # Per provare il bucket vero: ARCHIVIO_TIPO=s3 e le ARCHIVIO_S3_* nel .env
+  archivio:
+    tipo: ${ARCHIVIO_TIPO:disco}
+    cartella: ${ARCHIVIO_CARTELLA:dati/archivio}
+  email:
+    mittente: ${PROLOCO_EMAIL_MITTENTE:Pro Loco Nerito <noreply@example.org>}
+
+logging:
+  level:
+    it.proloconerito: debug

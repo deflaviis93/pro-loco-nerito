@@ -1,0 +1,10 @@
+# Note delle GitHub Release generate dalla CI (gh release create --generate-notes):
+# le PR raggruppate per etichetta, gli aggiornamenti delle dipendenze in fondo.
+changelog:
+  categories:
+    - title: Novità e correzioni
+      labels: ["*"]
+      exclude:
+        labels: [dipendenze]
+    - title: Dipendenze
+      labels: [dipendenze]

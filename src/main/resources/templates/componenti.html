@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<!-- Frammenti riutilizzabili dell'interfaccia -->
+
+<head th:fragment="head(titolo)">
+    <meta charset="utf-8">
+    <!-- viewport-fit=cover: la pagina arriva fino al bordo (sotto la barra dei gesti), vedi tema.css -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- Token CSRF per le richieste HTMX (vedi js/app.js) -->
+    <meta name="csrf-header" th:if="${_csrf}" th:content="${_csrf.headerName}">
+    <meta name="csrf-token" th:if="${_csrf}" th:content="${_csrf.token}">
+    <title th:text="${titolo} + ' · Pro Loco Nerito'">Pro Loco Nerito</title>
+    <!-- App installabile (PWA): manifest, icone, colore della barra di sistema -->
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <link rel="icon" th:href="@{/img/icon-192.png}" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" th:href="@{/img/icon-180.png}">
+    <meta name="theme-color" content="#fbf8f2" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0b1530" media="(prefers-color-scheme: dark)">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Pro Loco">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/dist/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/font/bootstrap-icons.min.css}">
+    <link rel="stylesheet" th:href="@{/css/tema.css}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="preload" th:href="@{/fonts/plus-jakarta-sans-latin.woff2}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" th:href="@{/fonts/fraunces-latin.woff2}" as="font" type="font/woff2" crossorigin>
+    <!-- Modalità scura automatica in base al sistema -->
+    <script>
+        document.documentElement.dataset.bsTheme =
+            matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    </script>
+</head>
+
+<body>
+
+<!-- Fascia di avviso per gli ambienti non di produzione (proprietà proloco.avviso-ambiente) -->
+<!-- (th:if viene valutato prima di th:with: per questo la proprietà è letta due volte) -->
+<div th:fragment="avviso-ambiente"
+     th:if="${@environment.getProperty('proloco.avviso-ambiente')}"
+     th:text="${@environment.getProperty('proloco.avviso-ambiente')}"
+     class="bg-warning text-dark text-center small fw-semibold py-1 w-100" role="status">
+    Ambiente di prova
+</div>
+
+<!-- Barra in alto (solo telefono) + menu laterale: drawer su telefono, fisso da tablet/PC -->
+<th:block th:fragment="menu">
+    <nav class="navbar sticky-top border-bottom d-lg-none px-3 barra-telefono">
+        <a class="navbar-brand d-flex align-items-center gap-2 m-0 p-0" th:href="@{/}">
+            <img th:src="@{/img/logo.png}" class="logo" style="height: 32px" alt="">
+            <span class="nome-app">Pro Loco Nerito</span>
+        </a>
+        <!-- A destra: col telefono in una mano si raggiunge col pollice -->
+        <button class="btn btn-link text-body p-0" type="button"
+                data-bs-toggle="offcanvas" data-bs-target="#menuLaterale" aria-controls="menuLaterale"
+                aria-label="Apri il menu">
+            <i class="bi bi-list fs-2"></i>
+        </button>
+    </nav>
+
+    <aside class="offcanvas-lg offcanvas-end border-end menu-laterale" tabindex="-1" id="menuLaterale">
+        <div class="offcanvas-header">
+            <a class="offcanvas-title" th:href="@{/}"><img th:src="@{/img/logo.png}" class="logo" style="height: 36px" alt="Pro Loco Nerito"></a>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas"
+                    data-bs-target="#menuLaterale" aria-label="Chiudi"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column p-3">
+            <a class="d-none d-lg-block mb-3" th:href="@{/}"><img th:src="@{/img/logo.png}" class="logo" style="height: 52px" alt="Pro Loco Nerito"></a>
+
+            <!-- Chi è entrato: nome e ruoli -->
+            <div class="d-flex align-items-center gap-2 mb-3 px-1 utente-menu" sec:authorize="isAuthenticated()">
+                <i class="bi bi-person-circle fs-3 text-body-secondary"></i>
+                <div class="lh-sm text-truncate">
+                    <div class="fw-semibold text-truncate" sec:authentication="principal.nomeCompleto">Nome Cognome</div>
+                    <div class="small text-body-secondary text-truncate"
+                         th:with="ruoli=${#authentication.principal.ruoliLeggibili}"
+                         th:text="${ruoli.isEmpty()} ? 'Nessun ruolo' : ${ruoli}">Tesoriere</div>
+                </div>
+            </div>
+
+            <ul class="nav nav-pills flex-column gap-1">
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/}"><i class="bi bi-house me-2"></i>Home</a>
+                </li>
+                <!-- Chi gestisce un solo conto arriva dritto a quel conto -->
+                <li class="nav-item" sec:authorize="hasAnyAuthority('CASSA_LETTURA', 'CONTO_CASSA', 'CONTO_BANCA')">
+                    <a class="nav-link" th:href="@{/cassa/conti}"><i class="bi bi-wallet2 me-2"></i>Conti</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasAnyAuthority('CASSA_LETTURA', 'PUNTO_INCONTRO')">
+                    <a class="nav-link" th:href="@{/punto-incontro}"><i class="bi bi-shop me-2"></i>Punto incontro</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasAnyAuthority('CASSA_LETTURA', 'EVENTI_GESTIONE')">
+                    <a class="nav-link" th:href="@{/eventi}"><i class="bi bi-calendar-event me-2"></i>Eventi</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasAnyAuthority('SOCI_LETTURA', 'UTENTI_GESTIONE')">
+                    <a class="nav-link" th:href="@{/soci}"><i class="bi bi-people me-2"></i>Soci</a>
+                </li>
+                <li class="nav-item" sec:authorize="hasAnyAuthority('DOCUMENTI_LETTURA', 'DOCUMENTI_CARICA')">
+                    <a class="nav-link" th:href="@{/documenti}"><i class="bi bi-folder2-open me-2"></i>Documenti</a>
+                </li>
+            </ul>
+
+            <div class="mt-auto pt-3 border-top" sec:authorize="isAuthenticated()">
+                <ul class="nav nav-pills flex-column gap-1 mb-3">
+                    <li class="nav-item">
+                        <a class="nav-link" th:href="@{/profilo}"><i class="bi bi-person-gear me-2"></i>Profilo</a>
+                    </li>
+                </ul>
+                <form method="post" th:action="@{/logout}" data-attesa="Esco…">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                        <i class="bi bi-box-arrow-right me-1"></i>Esci
+                    </button>
+                </form>
+            </div>
+        </div>
+    </aside>
+</th:block>
+
+<!-- Messaggio di conferma dopo un redirect (flash attribute "messaggio"): avviso staccato dalla
+     pagina, in basso, che sparisce da solo (app.js) -->
+<div th:fragment="messaggi" th:if="${messaggio}" th:remove="tag">
+    <div th:replace="~{componenti :: avviso(${messaggio}, 'success')}"></div>
+</div>
+
+<!-- Avviso a scomparsa (toast): tipo success o danger. Gli errori restano un po' di più. -->
+<div th:fragment="avviso(testo, tipo)" class="toast-container position-fixed bottom-0 start-50 translate-middle-x avvisi">
+    <div class="toast align-items-center border-0" th:classappend="'text-bg-' + ${tipo}"
+         th:attr="role=${tipo == 'danger'} ? 'alert' : 'status',data-bs-delay=${tipo == 'danger'} ? 8000 : 4000"
+         aria-live="polite" aria-atomic="true">
+        <div class="d-flex align-items-center">
+            <i class="bi ms-3" th:classappend="${tipo == 'danger'} ? 'bi-exclamation-triangle' : 'bi-check-circle'"></i>
+            <div class="toast-body" th:text="${testo}">Salvato.</div>
+            <button type="button" class="btn-close btn-close-white me-2 ms-auto" data-bs-dismiss="toast"
+                    aria-label="Chiudi"></button>
+        </div>
+    </div>
+</div>
+
+<!-- Una riga di movimento: pallino colorato, titolo, categoria o descrizione, importo con segno.
+     collegamento: la riga apre la pagina del movimento (giustificativi). Graffetta se ha un
+     giustificativo, scontrino in rosso se è una spesa ancora senza. -->
+<li th:fragment="movimento(m, collegamento)" class="movimento"
+    th:classappend="${m.stornato} ? 'stornato'">
+    <a th:remove="${collegamento} ? none : tag" th:href="@{/cassa/movimenti/{id}(id=${m.id})}"
+       class="d-flex align-items-center gap-2 py-2 text-reset text-decoration-none">
+    <div th:remove="${collegamento} ? tag : none" class="d-flex align-items-center gap-2 py-2">
+    <span class="pallino" th:classappend="${m.giroconto} ? 'pallino-giroconto' : (${m.entrata()} ? 'pallino-entrata' : 'pallino-uscita')">
+        <i class="bi" th:classappend="${m.giroconto} ? 'bi-arrow-left-right' : (${m.entrata()} ? 'bi-arrow-down-left' : 'bi-arrow-up-right')"></i>
+    </span>
+    <div class="flex-grow-1 text-truncate">
+        <div class="text-truncate titolo" th:text="${m.titolo()}">Incasso bar</div>
+        <div class="small text-body-secondary text-truncate" th:if="${m.sottotitolo()}" th:text="${m.sottotitolo()}">
+            Materiale di consumo</div>
+    </div>
+    <i th:if="${m.giustificativi > 0}" class="bi bi-paperclip text-body-secondary" title="Con giustificativo"
+       aria-label="Con giustificativo"></i>
+    <i th:if="${m.daCompletare}" class="bi bi-receipt text-danger" title="Senza giustificativo"
+       aria-label="Senza giustificativo"></i>
+    <span class="fw-semibold text-nowrap importo"
+          th:classappend="${m.giroconto} ? 'importo-giroconto' : (${m.entrata()} ? 'importo-entrata' : 'importo-uscita')"
+          th:text="${m.interno} ? ${@formato.euro(m.importo)} : ${@formato.euroConSegno(m.importo)}">+226,60 €</span>
+    </div>
+    </a>
+</li>
+
+<!-- Scelta delle pagine di un giustificativo (foto o PDF). Le foto si comprimono nel telefono
+     prima dell'invio (app.js, data-giustificativo); sotto, le anteprime con la x per togliere. -->
+<th:block th:fragment="scelta-giustificativo(dimensioneMassima, pagineMassime)">
+    <label class="btn btn-outline-secondary w-100" for="file">
+        <i class="bi bi-camera me-1"></i>Aggiungi scontrino o fattura
+    </label>
+    <!-- data-giustificativo scritto così: con th:attr un valore vuoto toglierebbe l'attributo -->
+    <input type="file" class="visually-hidden" id="file" name="file" multiple data-giustificativo
+           accept="image/*,application/pdf"
+           th:attr="data-dimensione-massima=${dimensioneMassima},data-pagine-massime=${pagineMassime}">
+    <div class="form-text">Facoltativo. Foto o PDF; più pagine se il documento è lungo.
+        Le foto vengono ridotte prima dell'invio.</div>
+    <div class="anteprime mt-2" data-anteprime-di="file" aria-live="polite"></div>
+    <div class="small text-danger mt-1" data-errore-di="file" role="alert"></div>
+</th:block>
+
+<!-- Periodo di un evento -->
+<div th:fragment="periodo-evento(e)" class="small text-body-secondary mb-2">
+    <span th:if="${e.dataInizio != null and e.dataFine != null}"
+          th:text="${@formato.data(e.dataInizio)} + ' – ' + ${@formato.data(e.dataFine)}">01/12/2026 – 06/01/2027</span>
+    <span th:if="${e.dataInizio != null and e.dataFine == null}" th:text="'dal ' + ${@formato.data(e.dataInizio)}">dal 01/12/2026</span>
+    <span th:if="${e.dataInizio == null and e.dataFine != null}" th:text="'fino al ' + ${@formato.data(e.dataFine)}">fino al 06/01/2027</span>
+    <span th:unless="${e.attivo}" class="badge text-bg-secondary">archiviato</span>
+</div>
+
+<th:block th:fragment="script">
+    <script th:src="@{/webjars/bootstrap/dist/js/bootstrap.bundle.min.js}"></script>
+    <script th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
+    <script th:src="@{/js/app.js}"></script>
+</th:block>
+
+</body>
+</html>

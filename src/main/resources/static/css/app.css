@@ -1,0 +1,136 @@
+/* Colori dal logo: nero (testo), blu (azioni, giroconti), verde (entrate), rosso (uscite, avvisi) */
+:root {
+    --cassa-entrata: var(--bs-success);
+    --cassa-uscita: var(--bs-danger);
+    --cassa-giroconto: var(--bs-primary);
+}
+
+@media (min-width: 992px) {
+    .menu-laterale {
+        width: 250px;
+        flex-shrink: 0;
+    }
+}
+
+/* Colonna di lettura comoda anche su schermi larghi */
+.contenuto {
+    max-width: 760px;
+}
+
+.importo-entrata { color: var(--cassa-entrata); }
+.importo-uscita { color: var(--cassa-uscita); }
+.importo-giroconto { color: var(--cassa-giroconto); }
+
+/* Movimenti: pallino colorato per tipo */
+.pallino {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    font-size: .9rem;
+}
+.pallino-entrata { color: var(--bs-success-text-emphasis); background: var(--bs-success-bg-subtle); }
+.pallino-uscita { color: var(--bs-danger-text-emphasis); background: var(--bs-danger-bg-subtle); }
+.pallino-giroconto { color: var(--bs-primary-text-emphasis); background: var(--bs-primary-bg-subtle); }
+
+/* Storni e movimenti stornati: grigi e barrati */
+.movimento.stornato .titolo,
+.movimento.stornato .importo {
+    text-decoration: line-through;
+    color: var(--bs-secondary-color) !important;
+}
+
+/* Serate del punto incontro: la riga si apre come un elenco */
+.serate summary {
+    cursor: pointer;
+    list-style: none;
+}
+.serate summary::-webkit-details-marker { display: none; }
+.serate details[open] summary { font-weight: 600; }
+
+.card-conto { transition: border-color .15s; }
+.card-conto:hover { border-color: var(--bs-primary); }
+
+.tabella-voci td { font-variant-numeric: tabular-nums; }
+
+/* Logo in alto a sinistra. L'immagine ha lo sfondo bianco: in chiaro sparisce
+   sulla carta (multiply), in scuro diventa una targhetta arrotondata */
+.logo {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    mix-blend-mode: multiply;
+}
+[data-bs-theme="dark"] .logo { mix-blend-mode: normal; }
+[data-bs-theme="dark"] .logo {
+    background: #fff;
+    border-radius: .375rem;
+    padding: 2px 4px;
+}
+
+/* Barra in alto del telefono: logo e nome a sinistra, menu a destra */
+.barra-telefono {
+    background: var(--bs-body-bg);
+}
+.barra-telefono .nome-app {
+    font-family: var(--pl-titoli);
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+/* Menu a scomparsa sul telefono: i pulsanti in fondo restano sopra la barra dei gesti */
+@media (max-width: 991.98px) {
+    .menu-laterale .offcanvas-body {
+        padding-bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
+    }
+}
+
+/* Righe di movimento che aprono la pagina del movimento */
+.movimento > a { border-radius: var(--bs-border-radius); margin-inline: -0.5rem; padding-inline: 0.5rem; }
+.movimento > a:hover, .movimento > a:focus-visible { background: var(--bs-tertiary-bg); }
+
+/* Anteprime delle pagine di un giustificativo */
+.anteprime { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.anteprima { position: relative; width: 6rem; }
+.anteprima img, .anteprima .pdf {
+    width: 6rem; height: 6rem; object-fit: cover; border-radius: var(--bs-border-radius);
+    border: 1px solid var(--bs-border-color); background: var(--bs-tertiary-bg);
+}
+.anteprima .pdf { display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+.anteprima .togli {
+    position: absolute; top: -0.4rem; right: -0.4rem; width: 1.6rem; height: 1.6rem; padding: 0;
+    border-radius: 50%; line-height: 1;
+}
+/* Elenco dei giustificativi: miniatura della prima pagina */
+.giustificativo .copertina {
+    flex: none; width: 3rem; height: 3rem; display: flex; align-items: center; justify-content: center;
+    border-radius: var(--bs-border-radius); border: 1px solid var(--bs-border-color);
+    background: var(--bs-tertiary-bg); overflow: hidden; font-size: 1.4rem; color: var(--bs-secondary-color);
+}
+.giustificativo .copertina img { width: 100%; height: 100%; object-fit: cover; }
+
+.anteprima .didascalia { font-size: 0.75rem; color: var(--bs-secondary-color); text-align: center; }
+
+/* Avvisi a scomparsa: in basso al centro, sopra la barra dei gesti del telefono */
+.avvisi { z-index: 1090; padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); width: min(100%, 28rem); }
+.avvisi .toast { width: 100%; }
+
+/* Attesa durante il salvataggio: copre la pagina (niente doppi tocchi) e si vede dopo un attimo,
+   così i salvataggi veloci non fanno lampeggiare lo schermo */
+.attesa {
+    position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+    background: rgb(0 0 0 / 0.35); animation: attesa-appare 0.2s ease 0.25s both;
+}
+.attesa[hidden] { display: none; }
+.attesa-box {
+    display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 1.25rem 1.75rem;
+    border-radius: var(--bs-border-radius-lg); background: var(--bs-body-bg); box-shadow: var(--bs-box-shadow);
+}
+@keyframes attesa-appare { from { opacity: 0; } to { opacity: 1; } }
+
+/* Pagina in preparazione (foto ancora da ridurre) */
+.anteprima.in-preparazione img { opacity: 0.5; }
+.anteprima .spinner-border { position: absolute; top: 2.25rem; left: 2.25rem; }

@@ -1,0 +1,48 @@
+# Pulizia settimanale delle immagini su GHCR.
+#
+#  - toglie i tag sha-<commit> più vecchi di 30 giorni: se l'immagine ha anche un altro
+#    tag (una release AAAA.M.N, :staging, :latest) viene tolto solo il tag sha-*,
+#    l'immagine resta;
+#  - cancella le immagini rimaste senza tag (più vecchie di 30 giorni).
+#
+# Le immagini multi-architettura e le attestazioni di buildx sono gestite dall'action:
+# i manifest figli di un'immagine con tag non vengono toccati.
+# Le release non corrispondono a nessuna regola di cancellazione: restano per sempre.
+#
+# Da lanciare a mano: "Run workflow" (di base in prova, mostra solo cosa cancellerebbe).
+name: Pulizia GHCR
+
+on:
+  schedule:
+    - cron: '30 3 * * 0'   # domenica notte (UTC)
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: 'Solo prova (non cancella nulla)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+# L'action non va lanciata in parallelo sullo stesso pacchetto
+concurrency:
+  group: pulizia-ghcr
+  cancel-in-progress: false
+
+jobs:
+  pulizia:
+    name: pulizia
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: dataaxiom/ghcr-cleanup-action@v1
+        with:
+          package: pro-loco-nerito
+          delete-tags: 'sha-*'
+          exclude-tags: 'staging,latest'
+          delete-untagged: true
+          older-than: '30 days'
+          validate: true
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.prova }}

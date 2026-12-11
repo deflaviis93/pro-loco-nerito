@@ -1,4 +1,10 @@
 # Profilo di sviluppo locale: legge le password dal file .env nella radice del progetto
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
 spring:
   config:
     import: optional:file:.env[.properties]

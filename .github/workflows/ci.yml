@@ -15,9 +15,9 @@ on:
     branches: [develop, main]
   workflow_dispatch:
 
-# Su una PR, un nuovo push annulla l'esecuzione precedente
+
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

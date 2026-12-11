@@ -45,7 +45,8 @@ sotto-package per funzionalità (`sicurezza`, `cassa`, `puntoincontro`, poi `soc
 - Versioni: **ogni merge su `main` è una release**, numerata in **CalVer automatico**
   `AAAA.M.N` (es. 2027.1.0, 2027.1.1, 2027.3.0: N riparte da 0 ogni mese), calcolata dalla CI
   dall'ultimo tag. Per ogni release: immagine `:AAAA.M.N` + `:latest`, tag git `vAAAA.M.N`,
-  GitHub Release con note generate dalle PR. Versione nel pom via `${revision}`.
+  GitHub Release con note generate dalle PR. La release **promuove** l'immagine `:sha-<commit>`
+  già costruita e testata (nessuna nuova build): la versione è il tag dell'immagine, non sta nel pom.
   PR verso `main`: solo merge commit (imposto dal ruleset). Verso `develop`: squash per
   le feature, merge commit solo per riallineare `main` → `develop` dopo un hotfix.
 - Deploy da GitHub Actions via SSH con l'utente `deploy` della VM: la sua chiave ha una
@@ -61,7 +62,8 @@ sotto-package per funzionalità (`sicurezza`, `cassa`, `puntoincontro`, poi `soc
   container. Account Oracle da passare a Pay As You Go (evita il recupero delle istanze
   Always Free inattive). Nello staging solo dati inventati, mai dati reali.
 - Immagine **pubblica** su GHCR (`ghcr.io/deflaviis93/pro-loco-nerito`): la VM fa pull
-  senza credenziali. Pulizia automatica delle immagini senza tag; le release restano.
+  senza credenziali. Pulizia settimanale (`.github/workflows/pulizia-ghcr.yml`): immagini senza
+  tag e tag `sha-*` più vecchi di 30 giorni; le release, `:staging` e `:latest` restano.
 - Deploy: `deploy/compose.yaml` e `deploy/proloco-deploy`, copiati a mano sulla VM
   (`/opt/proloco-<ambiente>/` e `/usr/local/bin/`): niente clone del repo sulla VM.
   Porte locali: prod 8091, staging 8092. Il job `dockerfile` pubblica

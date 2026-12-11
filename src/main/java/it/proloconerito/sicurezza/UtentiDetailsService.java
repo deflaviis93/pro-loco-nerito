@@ -54,11 +54,13 @@ public class UtentiDetailsService implements UserDetailsService {
                 .query((rs, n) -> new SimpleGrantedAuthority(rs.getString(1)))
                 .list());
 
-        // Ordine di importanza per il menu: prima le cariche, poi il resto
+        // Ordine di importanza per il menu (ruoli.ordine): prima le cariche, poi il resto
         List<String> ruoli = jdbc.sql("""
-                SELECT ruolo_codice FROM utenti_ruoli WHERE utente_id = :id
-                ORDER BY array_position(ARRAY['PRESIDENTE','SEGRETARIO','TESORIERE','CONSIGLIERE','ADMIN',
-                                              'CASSA_SERALE','SOCIO'], ruolo_codice), ruolo_codice
+                SELECT ur.ruolo_codice
+                FROM utenti_ruoli ur
+                JOIN ruoli r ON r.codice = ur.ruolo_codice
+                WHERE ur.utente_id = :id
+                ORDER BY r.ordine, r.codice
                 """)
                 .param("id", utente.id())
                 .query(String.class)

@@ -139,30 +139,6 @@
 <!-- Una riga di movimento: pallino colorato, titolo, categoria o descrizione, importo con segno.
      collegamento: la riga apre la pagina del movimento (giustificativi). Graffetta se ha un
      giustificativo, scontrino in rosso se è una spesa ancora senza. -->
-<!-- Storico di un saldo di partenza (conto) o dei contanti di partenza (cassetto): chi, cosa, perché -->
-<th:block th:fragment="storico-partenza(storico)">
-    <th:block th:unless="${storico.isEmpty()}">
-        <h3 class="small text-uppercase text-body-secondary fw-semibold border-bottom pb-1 mt-4 mb-1">Storico</h3>
-        <ul class="list-unstyled small mb-0">
-            <li th:each="c : ${storico}" class="py-2 border-bottom">
-                <div>
-                    <span th:if="${c.importoCambiato()}">
-                        <span th:text="${@formato.euro(c.importoPrima)}">0,00 €</span> →
-                        <strong th:text="${@formato.euro(c.importoDopo)}">130,00 €</strong></span>
-                    <span th:if="${c.importoCambiato() and c.dataCambiata()}"> · </span>
-                    <span th:if="${c.dataCambiata()}">
-                        giorno <span th:text="${@formato.data(c.dataPrima)}">01/12/2026</span> →
-                        <strong th:text="${@formato.data(c.dataDopo)}">01/01/2027</strong></span>
-                </div>
-                <div th:if="${c.motivo}" th:text="${c.motivo}">Contanti ricontati</div>
-                <div class="text-body-secondary"
-                     th:text="${@formato.data(c.registratoIl.atZoneSameInstant(T(it.proloconerito.ConfigurazioneGenerale).FUSO).toLocalDate())} + ' · ' + ${c.registratoDa}">
-                    10/12/2026 · Nome Cognome</div>
-            </li>
-        </ul>
-    </th:block>
-</th:block>
-
 <li th:fragment="movimento(m, collegamento)" class="movimento"
     th:classappend="${m.stornato} ? 'stornato'">
     <a th:remove="${collegamento} ? none : tag" th:href="@{/cassa/movimenti/{id}(id=${m.id})}"

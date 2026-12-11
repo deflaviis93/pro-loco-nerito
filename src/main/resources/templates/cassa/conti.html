@@ -7,7 +7,7 @@
     <th:block th:replace="~{componenti :: menu}"></th:block>
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
-        <h1 class="h4 mb-3">Conti</h1>
+        <h1 class="visually-hidden">Conti</h1>
         <div th:replace="~{componenti :: messaggi}"></div>
 
         <!-- Saldi di partenza mai impostati: prima di cominciare vanno indicati -->
@@ -16,7 +16,7 @@
             <p class="small mb-2">Indica quanto c'era in ogni conto il giorno da cui cominci a registrare.</p>
             <div class="d-flex flex-wrap gap-2">
                 <a th:each="c : ${daImpostare}" class="btn btn-sm btn-primary"
-                   th:href="@{/cassa/conti/{id}/impostazioni(id=${c.id})} + '#partenza'">
+                   th:href="@{/cassa/conti/{id}/partenza(id=${c.id})}">
                     <i class="bi me-1" th:classappend="${c.icona()}"></i>Saldo di partenza:
                     <span th:text="${c.nome}">Cassa</span></a>
             </div>
@@ -37,10 +37,6 @@
                            th:href="@{/cassa/conti/movimenti(conto=${c.id})}" th:text="${c.nome}">Cassa contanti</a>
                         <span class="fw-semibold text-nowrap" th:classappend="${conti.size() == 1} ? 'fs-4'"
                               th:text="${@formato.euro(c.saldo)}">81,60 €</span>
-                        <a th:if="${gestibili.contains(c.id)}" th:href="@{/cassa/conti/{id}/impostazioni(id=${c.id})}"
-                           class="btn btn-link btn-sm text-body-secondary px-1"
-                           th:aria-label="'Impostazioni di ' + ${c.nome}" title="Impostazioni">
-                            <i class="bi bi-gear"></i></a>
                     </li>
                 </ul>
             </div>

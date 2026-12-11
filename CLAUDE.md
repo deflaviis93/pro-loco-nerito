@@ -154,14 +154,16 @@ di GitHub (impostata in `git config --local user.email`).
   l'app parte e caricamento/download danno un errore chiaro. Test S3 con `adobe/s3mock`
   (le immagini MinIO non sono più pubbliche).
 - **correzioni_partenza** (V11): saldo di partenza dei conti e contanti di partenza del cassetto
-  si impostano e si **correggono sempre**, ma solo con le funzioni `fn_imposta_partenza_conto` e
+  si impostano solo con le funzioni `fn_imposta_partenza_conto` e
   `fn_imposta_partenza_cassetto` (SECURITY DEFINER: `proloco_app` non ha UPDATE su quelle colonne),
   che scrivono lo storico (prima, dopo, motivo, chi, quando). Dopo la prima registrazione (o serata)
-  il motivo è obbligatorio; la data di partenza non può venire dopo la prima registrazione. I saldi
-  si ricalcolano da soli; nel cassetto cambiano solo `inizio` e `incasso` della prima serata.
-  Finché un saldo di partenza non è impostato (niente storico né registrazioni), la pagina dei
-  conti e quella del punto incontro lo chiedono. Niente "movimenti di rettifica": falserebbero il
-  rendiconto. Impostazioni del conto: `/cassa/conti/{id}/impostazioni` (nome e saldo di partenza).
+  il motivo è obbligatorio; la data di partenza non può venire dopo la prima registrazione.
+  **L'app li imposta una volta sola** (`/cassa/conti/{id}/partenza`, `/punto-incontro/{id}/partenza`:
+  solo importo e data; dopo, 404): finché non sono impostati (niente storico né registrazioni) la
+  pagina dei conti e quella del punto incontro li chiedono. Le correzioni le fa solo chi ha accesso
+  al database, chiamando la funzione con il motivo (i saldi si ricalcolano; nel cassetto cambiano
+  `inizio` e `incasso` della prima serata). Niente "movimenti di rettifica": falserebbero il
+  rendiconto. I nomi dei due conti non si cambiano dall'app.
 - Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
 - Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
   conti, movimenti, cassetti, serate, documenti e giustificativi; su conti e cassetti UPDATE solo
@@ -185,13 +187,13 @@ di GitHub (impostata in `git config --local user.email`).
   `PROLOCO_EMAIL_MITTENTE`, `PROLOCO_EMAIL_URL_BASE` (indirizzo fisso dei link, mai preso dalla richiesta).
 - Soldi: `BigDecimal` in Java, `numeric(12,2)` nel DB, mai `double`.
 
-## Ruoli (bozza, da far approvare dal direttivo)
+## Ruoli (V12)
 
-Usare permessi (`CASSA_LETTURA`, `CONTO_CASSA`, `SOCI_LETTURA`, `DOCUMENTI_CARICA`,
-`VERBALI_SCRITTURA`, ...) assegnati ai ruoli, non controlli sui ruoli nel codice.
+Usare permessi (`CASSA_LETTURA`, `CONTO_CASSA`, `SOCI_LETTURA`, `DOCUMENTI_CARICA`, ...)
+assegnati ai ruoli, non controlli sui ruoli nel codice (nemmeno per l'ordine: colonna `ruoli.ordine`).
 Cassa: **un permesso per conto** (`CONTO_CASSA`, `CONTO_BANCA`, colonna `conti.permesso`,
 controllato da `AccessoConti`): chi lo ha registra entrate, spese e giroconti **in uscita** da quel
-conto e ne cambia le impostazioni. `PUNTO_INCONTRO` (colonna `cassetti.permesso`, `AccessoPuntoIncontro`)
+conto e ne imposta il saldo di partenza. `PUNTO_INCONTRO` (colonna `cassetti.permesso`, `AccessoPuntoIncontro`)
 conta le serate e imposta i contanti iniziali; la sua entrata in Cassa non richiede `CONTO_CASSA`.
 `CASSA_LETTURA` consulta tutti i conti, il punto incontro e gli eventi; `EVENTI_GESTIONE` crea e
 modifica eventi e voci.
@@ -206,15 +208,25 @@ un documento.
 Profilo (`/profilo`, package `profilo`, per tutti): ognuno vede i propri dati, corregge solo telefono e
 residenza e cambia la password (con quella attuale). Il resto del libro soci, email compresa, lo
 cambia chi gestisce i soci.
-- SOCIO: documenti, rendiconti approvati, avvisi, eventi, propria tessera. Niente dati personali altrui, niente movimenti di dettaglio.
-- CASSA_SERALE: `PUNTO_INCONTRO` (vede solo il menu "Punto incontro", non i conti).
-- Consigliere: lettura completa di cassa e soci, documenti riservati compresi.
-- TESORIERE: `CASSA_LETTURA` + i due `CONTO_*` + `PUNTO_INCONTRO` + `EVENTI_GESTIONE` + `SOCI_*` (V7). PRESIDENTE/SEGRETARIO: soci, documenti, verbali. ADMIN: utenti e ruoli.
+Ruoli statutari più uno tecnico; ognuno è completo da solo (chi è nel direttivo non ha bisogno
+anche di SOCIO). `RuoliTest.ogniRuoloHaIPermessiDecisi` fissa la tabella.
+- PRESIDENTE e AMMINISTRATORE (tecnico, lo sviluppatore; primo utente da `PROLOCO_ADMIN_*`): tutti i permessi.
+- TESORIERE: `CASSA_LETTURA`, `CONTO_CASSA`, `CONTO_BANCA`, `PUNTO_INCONTRO`, `EVENTI_GESTIONE`,
+  `SOCI_LETTURA`, `DOCUMENTI_LETTURA`, `DOCUMENTI_RISERVATI`.
+- VICEPRESIDENTE e CONSIGLIERE: solo consultazione (`CASSA_LETTURA`, `SOCI_LETTURA`,
+  `DOCUMENTI_LETTURA`, `DOCUMENTI_RISERVATI`).
+- SEGRETARIO: la stessa consultazione più `SOCI_SCRITTURA` (inserisce, modifica e invita i soci) e
+  `DOCUMENTI_CARICA` (carica, modifica e archivia i documenti).
+- SOCIO: `DOCUMENTI_LETTURA` (non riservati) e il proprio profilo.
+Niente `VERBALI_SCRITTURA` finché non ci sono i verbali.
 
 ## UI
 
 - Mobile first, menu laterale (offcanvas Bootstrap `offcanvas-lg`: drawer da destra su telefono,
   barra fissa a sinistra da tablet/PC), pulsante "+" contestuale in basso a destra.
+- Niente titolo in cima alle pagine (la sezione la dice il menu): `<h1 class="visually-hidden">`
+  per i lettori di schermo. Il titolo resta visibile solo dove è un dato (nome del socio,
+  dell'evento, titolo del documento, descrizione del movimento).
   Gesti sul telefono (`js/app.js`): swipe a sinistra dalla metà destra apre il menu, a destra lo
   chiude o, dalla metà sinistra, torna indietro (non con un modulo compilato a metà).
 - Tema (`static/css/tema.css`, sopra Bootstrap) dal sito della Pro Loco: blu `#2f55a8`, giallo,
@@ -229,8 +241,7 @@ cambia chi gestisce i soci.
   `web/TipiFile`), icone col logo in `static/img/` (`icon-180` apple-touch, `icon-192`/`icon-512`,
   `icon-maskable-512` = logo ridotto all'80% per il ritaglio di Android). Ancora niente service worker (offline: punto 5).
 - Pagina dei conti (`/cassa/conti`): Cassa e Conto corrente visti **insieme**. In alto il totale
-  della Pro Loco e sotto il saldo di ogni conto visibile (con l'ingranaggio delle impostazioni per
-  chi lo gestisce), i pulsanti Spesa / Entrata / Giroconto, l'avviso delle spese senza
+  della Pro Loco e sotto il saldo di ogni conto visibile, i pulsanti Spesa / Entrata / Giroconto, l'avviso delle spese senza
   giustificativo, gli ultimi 10 movimenti. Il conto si sceglie **nel form**
   (`/cassa/conti/{spesa|entrata|giroconto}`, tra quelli di cui si ha il permesso; con uno solo
   non si sceglie); il giroconto si sceglie come "da → a" (campo `direzione`).

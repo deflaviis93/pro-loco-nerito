@@ -26,7 +26,7 @@ public class RuoliRepository {
                        (SELECT string_agg(rp.permesso_codice, ', ' ORDER BY rp.permesso_codice)
                         FROM ruoli_permessi rp WHERE rp.ruolo_codice = r.codice) AS permessi
                 FROM ruoli r
-                ORDER BY r.codice = 'SOCIO' DESC, r.codice
+                ORDER BY r.ordine, r.codice
                 """).query(Ruolo.class).list();
     }
 

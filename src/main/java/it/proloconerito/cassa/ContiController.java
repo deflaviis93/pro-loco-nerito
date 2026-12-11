@@ -30,7 +30,7 @@ import it.proloconerito.web.ErroriDatabase;
 
 /**
  * I conti della Pro Loco visti insieme: totale, ultimi movimenti, elenco mese per mese (anche di un
- * conto solo), spese da completare; e le impostazioni di un conto (nome e saldo di partenza). Entrate, spese e giroconti si
+ * conto solo), spese da completare; e il saldo di partenza di un conto (una volta sola). Entrate, spese e giroconti si
  * registrano da MovimentiController, scegliendo lì il conto. I permessi sono per conto: vedi AccessoConti.
  */
 @Controller
@@ -106,54 +106,41 @@ public class ContiController {
                 .toUriString();
     }
 
-    /** Nome e saldo di partenza del conto, con lo storico delle correzioni. */
-    @GetMapping("/{id:\\d+}/impostazioni")
-    public String impostazioni(@PathVariable long id, @AuthenticationPrincipal UtenteAutenticato utente,
-                               Model model) {
-        Conto conto = accesso.daGestire(id, utente);
-        return mostraImpostazioni(model, conto, ContoForm.da(conto), partenza(conto));
-    }
-
-    @PostMapping("/{id:\\d+}/impostazioni")
-    public String salvaImpostazioni(@PathVariable long id, @Validated @ModelAttribute("form") ContoForm form,
-                                    BindingResult errori, @AuthenticationPrincipal UtenteAutenticato utente,
-                                    Model model, RedirectAttributes redirect) {
-        Conto conto = accesso.daGestire(id, utente);
-        if (errori.hasErrors()) {
-            return mostraImpostazioni(model, conto, form, partenza(conto));
-        }
-        try {
-            conti.rinomina(id, form.getNome());
-        } catch (DataAccessException e) {
-            model.addAttribute("errore", ErroriDatabase.messaggio(e));
-            return mostraImpostazioni(model, conto, form, partenza(conto));
-        }
-        redirect.addFlashAttribute("messaggio", "Nome salvato.");
-        return "redirect:/cassa/conti";
-    }
-
     /**
-     * Imposta o corregge il saldo di partenza. Dopo la prima registrazione serve il motivo, e la
-     * data non può venire dopo la prima registrazione (lo controlla il database, che tiene lo storico).
+     * Saldo di partenza del conto: si imposta una volta sola, prima di cominciare. Dopo la pagina
+     * non c'è più (niente correzioni dall'app).
      */
+    @GetMapping("/{id:\\d+}/partenza")
+    public String partenza(@PathVariable long id, @AuthenticationPrincipal UtenteAutenticato utente, Model model) {
+        Conto conto = daImpostare(id, utente);
+        return mostraPartenza(model, conto, PartenzaForm.di(conto.saldoIniziale(), conto.dataSaldoIniziale()));
+    }
+
     @PostMapping("/{id:\\d+}/partenza")
-    public String salvaPartenza(@PathVariable long id, @Validated @ModelAttribute("partenza") PartenzaForm form,
+    public String salvaPartenza(@PathVariable long id, @Validated @ModelAttribute("form") PartenzaForm form,
                                 BindingResult errori, @AuthenticationPrincipal UtenteAutenticato utente,
                                 Model model, RedirectAttributes redirect) {
-        Conto conto = accesso.daGestire(id, utente);
+        Conto conto = daImpostare(id, utente);
         if (errori.hasErrors()) {
-            return mostraImpostazioni(model, conto, ContoForm.da(conto), form);
+            return mostraPartenza(model, conto, form);
         }
         try {
-            correzioni.impostaConto(id, form.getImporto(), form.getData(), form.getMotivo(), utente.getId());
+            correzioni.impostaConto(id, form.getImporto(), form.getData(), utente.getId());
         } catch (DataAccessException e) {
-            model.addAttribute("erroreSaldo", ErroriDatabase.messaggio(e));
-            return mostraImpostazioni(model, conto, ContoForm.da(conto), form);
+            model.addAttribute("errore", ErroriDatabase.messaggio(e));
+            return mostraPartenza(model, conto, form);
         }
-        redirect.addFlashAttribute("messaggio", conto.haRegistrazioni()
-                ? "Saldo di partenza di " + conto.nome() + " corretto: i saldi sono ricalcolati."
-                : "Saldo di partenza di " + conto.nome() + " salvato.");
+        redirect.addFlashAttribute("messaggio", "Saldo di partenza di " + conto.nome() + " salvato.");
         return "redirect:/cassa/conti";
+    }
+
+    /** Il conto da gestire, se il saldo di partenza non è ancora impostato; altrimenti 404. */
+    private Conto daImpostare(long id, UtenteAutenticato utente) {
+        Conto conto = accesso.daGestire(id, utente);
+        if (conto.partenzaImpostata()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return conto;
     }
 
     /** I conti che l'utente vede; nessuno = 403 (per esempio chi ha solo il punto incontro). */
@@ -183,15 +170,9 @@ public class ContiController {
                 movimenti.traDate(ids, inizio, scelto.atEndOfMonth()), primo, ultimo);
     }
 
-    private static PartenzaForm partenza(Conto conto) {
-        return PartenzaForm.di(conto.saldoIniziale(), conto.dataSaldoIniziale());
-    }
-
-    private String mostraImpostazioni(Model model, Conto conto, ContoForm form, PartenzaForm partenza) {
+    private String mostraPartenza(Model model, Conto conto, PartenzaForm form) {
         model.addAttribute("conto", conto);
         model.addAttribute("form", form);
-        model.addAttribute("partenza", partenza);
-        model.addAttribute("storico", correzioni.diConto(conto.id()));
-        return "cassa/conto-impostazioni";
+        return "cassa/conto-partenza";
     }
 }

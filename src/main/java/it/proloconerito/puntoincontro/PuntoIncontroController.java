@@ -73,34 +73,41 @@ public class PuntoIncontroController {
 
     // ----- impostazioni -----
 
-    @GetMapping("/{id}/impostazioni")
-    public String impostazioni(@PathVariable long id, @AuthenticationPrincipal UtenteAutenticato utente,
-                               Model model) {
-        Cassetto cassetto = accesso.daGestire(id, utente);
-        return mostraImpostazioni(model, PartenzaForm.di(cassetto.contantiIniziali(), cassetto.dataInizio()), cassetto);
+    /** Contanti di partenza: si impostano una volta sola, prima del primo conteggio. */
+    @GetMapping("/{id}/partenza")
+    public String partenza(@PathVariable long id, @AuthenticationPrincipal UtenteAutenticato utente, Model model) {
+        Cassetto cassetto = daImpostare(id, utente);
+        return mostraPartenza(model, PartenzaForm.di(cassetto.contantiIniziali(), cassetto.dataInizio()), cassetto);
     }
 
-    @PostMapping("/{id}/impostazioni")
-    public String salvaImpostazioni(@PathVariable long id, @Validated @ModelAttribute("form") PartenzaForm form,
-                                    BindingResult errori, @AuthenticationPrincipal UtenteAutenticato utente,
-                                    Model model, RedirectAttributes redirect) {
-        Cassetto cassetto = accesso.daGestire(id, utente);
+    @PostMapping("/{id}/partenza")
+    public String salvaPartenza(@PathVariable long id, @Validated @ModelAttribute("form") PartenzaForm form,
+                                BindingResult errori, @AuthenticationPrincipal UtenteAutenticato utente,
+                                Model model, RedirectAttributes redirect) {
+        Cassetto cassetto = daImpostare(id, utente);
         if (form.getImporto() != null && form.getImporto().signum() < 0) {
             errori.rejectValue("importo", "negativo", "Non può essere negativo");
         }
         if (errori.hasErrors()) {
-            return mostraImpostazioni(model, form, cassetto);
+            return mostraPartenza(model, form, cassetto);
         }
         try {
-            correzioni.impostaCassetto(id, form.getImporto(), form.getData(), form.getMotivo(), utente.getId());
+            correzioni.impostaCassetto(id, form.getImporto(), form.getData(), utente.getId());
         } catch (DataAccessException e) {
             model.addAttribute("errore", ErroriDatabase.messaggio(e));
-            return mostraImpostazioni(model, form, cassetto);
+            return mostraPartenza(model, form, cassetto);
         }
-        redirect.addFlashAttribute("messaggio", cassetto.haSerate()
-                ? "Contanti di partenza corretti: è cambiato l'incasso della prima serata."
-                : "Contanti di partenza salvati.");
+        redirect.addFlashAttribute("messaggio", "Contanti di partenza salvati.");
         return "redirect:/punto-incontro/" + id;
+    }
+
+    /** Il cassetto da gestire, se i contanti di partenza non sono ancora impostati; altrimenti 404. */
+    private Cassetto daImpostare(long id, UtenteAutenticato utente) {
+        Cassetto cassetto = accesso.daGestire(id, utente);
+        if (cassetto.partenzaImpostata()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return cassetto;
     }
 
     // ----- conteggio di chiusura -----
@@ -223,11 +230,10 @@ public class PuntoIncontroController {
         return "puntoincontro/conteggio";
     }
 
-    private String mostraImpostazioni(Model model, PartenzaForm form, Cassetto cassetto) {
+    private String mostraPartenza(Model model, PartenzaForm form, Cassetto cassetto) {
         model.addAttribute("form", form);
         model.addAttribute("cassetto", cassetto);
-        model.addAttribute("storico", correzioni.diCassetto(cassetto.id()));
-        return "puntoincontro/impostazioni";
+        return "puntoincontro/partenza";
     }
 
     private static YearMonth mese(String mese) {

@@ -45,9 +45,4 @@ public class ContiRepository {
     public Optional<Conto> perCodice(String codice) {
         return jdbc.sql(SELECT + " WHERE c.codice = :codice").param("codice", codice).query(Conto.class).optional();
     }
-
-    /** L'unica colonna che l'app aggiorna direttamente (V11). */
-    public void rinomina(long id, String nome) {
-        jdbc.sql("UPDATE conti SET nome = :nome WHERE id = :id").param("nome", nome).param("id", id).update();
-    }
 }

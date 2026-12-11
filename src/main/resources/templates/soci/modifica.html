@@ -7,9 +7,9 @@
     <th:block th:replace="~{componenti :: menu}"></th:block>
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
-        <a th:href="${socio} ? @{/soci/{id}(id=${socio.id})} : @{/soci}" class="small text-decoration-none">
+        <a th:href="${socio} ? @{/soci/{id}(id=${socio.id})} : @{/soci}" class="small text-decoration-none d-inline-block mb-3">
             <i class="bi bi-arrow-left"></i> <span th:text="${socio} ? ${socio.nomeCompleto()} : 'Soci'">Soci</span></a>
-        <h1 class="h4 mt-2 mb-3" th:text="${socio} ? 'Modifica socio' : 'Nuovo socio'">Nuovo socio</h1>
+        <h1 class="visually-hidden" th:text="${socio} ? 'Modifica socio' : 'Nuovo socio'">Nuovo socio</h1>
         <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>
 
         <form method="post" th:object="${form}" novalidate

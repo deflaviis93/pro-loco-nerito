@@ -60,9 +60,10 @@ class AutenticazioneTest {
                 .andExpect(redirectedUrl("/"))
                 .andExpect(authenticated().withAuthentication(auth -> assertThat(auth.getAuthorities())
                         .extracting(GrantedAuthority::getAuthority)
-                        // ADMIN + TESORIERE
+                        // AMMINISTRATORE: tutto
                         .contains("UTENTI_GESTIONE", "CASSA_LETTURA", "CONTO_CASSA", "CONTO_BANCA", "PUNTO_INCONTRO",
-                                  "SOCI_LETTURA", "SOCI_SCRITTURA")
+                                  "EVENTI_GESTIONE", "SOCI_LETTURA", "SOCI_SCRITTURA", "DOCUMENTI_LETTURA",
+                                  "DOCUMENTI_RISERVATI", "DOCUMENTI_CARICA")
                         .doesNotContain("VERBALI_SCRITTURA", "CASSA_SCRITTURA", "CASSA_SERALE")));
     }
 
@@ -71,8 +72,8 @@ class AutenticazioneTest {
         mvc.perform(formLogin().user("Admin-Test").password(PASSWORD))
                 .andExpect(authenticated().withAuthentication(auth -> assertThat(
                         ((UtenteAutenticato) auth.getPrincipal()).getRuoliLeggibili())
-                        .isEqualTo("Tesoriere · Amministratore")));
-        assertThat(UtenteAutenticato.leggibile("CASSA_SERALE")).isEqualTo("Cassa serale");
+                        .isEqualTo("Amministratore")));
+        assertThat(UtenteAutenticato.leggibile("VICEPRESIDENTE")).isEqualTo("Vicepresidente");
     }
 
     @Test

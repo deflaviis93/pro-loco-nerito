@@ -94,7 +94,7 @@ class CassaWebTest {
         mvc.perform(get("/cassa/conti/movimenti").param("conto", String.valueOf(cassa)).with(bancario))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/cassa/conti/{id}", cassa).with(bancario)).andExpect(status().isForbidden());
-        mvc.perform(get("/cassa/conti/{id}/impostazioni", cassa).with(bancario)).andExpect(status().isForbidden());
+        mvc.perform(get("/cassa/conti/{id}/partenza", cassa).with(bancario)).andExpect(status().isForbidden());
         mvc.perform(post("/cassa/conti/entrata").with(bancario).with(csrf())
                         .param("conto", String.valueOf(cassa))
                         .param("clientUuid", UUID.randomUUID().toString())
@@ -120,7 +120,7 @@ class CassaWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Conto corrente")))
                 .andExpect(content().string(not(containsString("/cassa/conti/spesa"))))
-                .andExpect(content().string(not(containsString("/impostazioni"))));
+                .andExpect(content().string(not(containsString("/partenza"))));
         mvc.perform(get("/cassa/conti/movimenti").param("conto", String.valueOf(cassa)).with(lettore))
                 .andExpect(status().isOk());
         mvc.perform(get("/cassa/conti/spesa").with(lettore)).andExpect(status().isForbidden());
@@ -323,45 +323,37 @@ class CassaWebTest {
     }
 
     @Test
-    void ilSaldoDiPartenzaSiChiedeESiCorreggeConIlMotivo() throws Exception {
+    void ilSaldoDiPartenzaSiImpostaUnaVoltaSola() throws Exception {
         String permesso = "PROVA_PARTENZA_" + UUID.randomUUID().toString().substring(0, 8);
         long conto = prova.nuovoConto("Conto da avviare " + UUID.randomUUID(), permesso, "0");
         var gestore = user(utente(permesso));
-        String impostazioni = "/cassa/conti/" + conto + "/impostazioni";
+        String partenza = "/cassa/conti/" + conto + "/partenza";
 
         // Finché non è impostato la pagina dei conti lo chiede
         mvc.perform(get("/cassa/conti").with(gestore))
                 .andExpect(content().string(containsString("Prima di cominciare")))
-                .andExpect(content().string(containsString(impostazioni + "#partenza")));
-        mvc.perform(post("/cassa/conti/{id}/partenza", conto).with(gestore).with(csrf())
+                .andExpect(content().string(containsString(partenza)));
+        mvc.perform(get(partenza).with(gestore))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Importo in €")))
+                .andExpect(content().string(not(containsString("motivo"))));
+        mvc.perform(post(partenza).with(gestore).with(csrf())
                         .param("importo", "200.00").param("data", INIZIO.toString()))
                 .andExpect(redirectedUrl("/cassa/conti"));
+        assertThat(prova.saldo(conto)).isEqualByComparingTo("200.00");
         mvc.perform(get("/cassa/conti").with(gestore))
-                .andExpect(content().string(not(containsString("Prima di cominciare"))));
+                .andExpect(content().string(not(containsString("Prima di cominciare"))))
+                .andExpect(content().string(not(containsString(partenza))));
 
-        // Dopo una registrazione si corregge solo con il motivo
-        mvc.perform(post("/cassa/conti/spesa").with(gestore).with(csrf())
-                        .param("conto", String.valueOf(conto))
-                        .param("clientUuid", UUID.randomUUID().toString())
-                        .param("data", INIZIO.plusDays(1).toString())
-                        .param("importo", "20.00")
-                        .param("categoriaId", String.valueOf(categorie.idObbligatorio("Materiale di consumo"))))
-                .andExpect(redirectedUrl("/cassa/conti"));
-        mvc.perform(post("/cassa/conti/{id}/partenza", conto).with(gestore).with(csrf())
+        // Poi non si corregge più dall'app
+        mvc.perform(get(partenza).with(gestore)).andExpect(status().isNotFound());
+        mvc.perform(post(partenza).with(gestore).with(csrf())
                         .param("importo", "250.00").param("data", INIZIO.toString()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("scrivi il motivo")));
-        mvc.perform(post("/cassa/conti/{id}/partenza", conto).with(gestore).with(csrf())
-                        .param("importo", "250.00").param("data", INIZIO.toString())
-                        .param("motivo", "Contanti ricontati"))
-                .andExpect(redirectedUrl("/cassa/conti"));
-        assertThat(prova.saldo(conto)).isEqualByComparingTo("230.00");
-        mvc.perform(get(impostazioni).with(gestore))
-                .andExpect(content().string(containsString("Contanti ricontati")))
-                .andExpect(content().string(containsString("200,00 €")));
-        // Chi non gestisce il conto non lo corregge
-        mvc.perform(post("/cassa/conti/{id}/partenza", conto).with(user(utente("CASSA_LETTURA"))).with(csrf())
-                        .param("importo", "1").param("data", INIZIO.toString()).param("motivo", "Intruso"))
+                .andExpect(status().isNotFound());
+        assertThat(prova.saldo(conto)).isEqualByComparingTo("200.00");
+        // Chi non gestisce il conto non arriva nemmeno lì
+        mvc.perform(post(partenza).with(user(utente("CASSA_LETTURA"))).with(csrf())
+                        .param("importo", "1").param("data", INIZIO.toString()))
                 .andExpect(status().isForbidden());
     }
 

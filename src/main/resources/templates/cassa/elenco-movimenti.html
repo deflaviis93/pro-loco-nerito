@@ -7,8 +7,8 @@
     <th:block th:replace="~{componenti :: menu}"></th:block>
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
-        <a th:href="@{/cassa/conti}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Conti</a>
-        <h1 class="h4 mt-2 mb-3">Movimenti</h1>
+        <a th:href="@{/cassa/conti}" class="small text-decoration-none d-inline-block mb-3"><i class="bi bi-arrow-left"></i> Conti</a>
+        <h1 class="visually-hidden">Movimenti</h1>
         <div th:replace="~{componenti :: messaggi}"></div>
 
         <!-- Filtro: tutti i conti o uno solo (il mese resta quello scelto) -->

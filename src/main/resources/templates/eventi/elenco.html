@@ -7,8 +7,8 @@
     <th:block th:replace="~{componenti :: menu}"></th:block>
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-            <h1 class="h4 mb-0">Eventi</h1>
+        <div class="d-flex align-items-center justify-content-end mb-3">
+            <h1 class="visually-hidden">Eventi</h1>
             <a th:if="${puoGestire}" class="btn btn-primary" th:href="@{/eventi/nuovo}">
                 <i class="bi bi-plus-lg me-1"></i>Nuovo evento</a>
         </div>

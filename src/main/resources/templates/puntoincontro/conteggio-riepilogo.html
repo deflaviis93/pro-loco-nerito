@@ -7,7 +7,7 @@
     <th:block th:replace="~{componenti :: menu}"></th:block>
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
-        <h1 class="h4 mb-1">Conferma il conteggio</h1>
+        <h1 class="visually-hidden">Conferma il conteggio</h1>
         <p class="text-body-secondary mb-3">
             <span th:text="${cassetto.nome}">Punto incontro</span> ·
             serata di <span th:text="${@formato.dataEstesa(dati.data)}">venerdì 4 dicembre 2026</span>

@@ -64,9 +64,9 @@ class RuoliTest {
         var admin = utente(prova.idAmministratore(), "UTENTI_GESTIONE");
         mvc.perform(get("/utenti/" + socio + "/ruoli").with(user(admin))).andExpect(status().isOk());
         mvc.perform(post("/utenti/" + socio + "/ruoli").with(csrf()).with(user(admin))
-                        .param("ruolo", "SOCIO").param("ruolo", "CASSA_SERALE"))
+                        .param("ruolo", "SOCIO").param("ruolo", "CONSIGLIERE"))
                 .andExpect(status().is3xxRedirection());
-        assertThat(ruoli.diUtente(socio)).containsExactlyInAnyOrder("SOCIO", "CASSA_SERALE");
+        assertThat(ruoli.diUtente(socio)).containsExactlyInAnyOrder("SOCIO", "CONSIGLIERE");
 
         mvc.perform(post("/utenti/" + socio + "/ruoli").with(csrf()).with(user(admin)).param("ruolo", "INVENTATO"))
                 .andExpect(status().isBadRequest());
@@ -79,18 +79,43 @@ class RuoliTest {
                         .param("ruolo", "TESORIERE"))
                 .andExpect(status().isOk())
                 .andExpect(model().attributeExists("errore"));
-        assertThat(ruoli.diUtente(id)).contains("ADMIN");
+        assertThat(ruoli.diUtente(id)).contains("AMMINISTRATORE");
     }
 
     @Test
     void nonSiTogliePerUltimoAdmin() throws Exception {
-        // Un altro admin (senza password: non conta) prova a togliere ADMIN all'unico vero
-        long altro = prova.nuovo(prova.emailNuova(), "ADMIN");
+        // Un altro amministratore (senza password: non conta) prova a togliere AMMINISTRATORE all'unico vero
+        long altro = prova.nuovo(prova.emailNuova(), "AMMINISTRATORE");
         long admin = prova.idAmministratore();
         mvc.perform(post("/utenti/" + admin + "/ruoli").with(csrf()).with(user(utente(altro, "UTENTI_GESTIONE")))
                         .param("ruolo", "TESORIERE"))
                 .andExpect(status().isOk())
                 .andExpect(model().attributeExists("errore"));
-        assertThat(ruoli.diUtente(admin)).contains("ADMIN");
+        assertThat(ruoli.diUtente(admin)).contains("AMMINISTRATORE");
+    }
+
+    @Test
+    void ogniRuoloHaIPermessiDecisi() {
+        Set<String> tutti = Set.of("CASSA_LETTURA", "CONTO_CASSA", "CONTO_BANCA", "PUNTO_INCONTRO", "EVENTI_GESTIONE",
+                "SOCI_LETTURA", "SOCI_SCRITTURA", "DOCUMENTI_LETTURA", "DOCUMENTI_RISERVATI", "DOCUMENTI_CARICA",
+                "UTENTI_GESTIONE");
+        Set<String> consultazione = Set.of("CASSA_LETTURA", "SOCI_LETTURA", "DOCUMENTI_LETTURA", "DOCUMENTI_RISERVATI");
+
+        assertThat(permessiDi("AMMINISTRATORE")).isEqualTo(tutti);
+        assertThat(permessiDi("PRESIDENTE")).isEqualTo(tutti);
+        assertThat(permessiDi("TESORIERE")).containsExactlyInAnyOrder("CASSA_LETTURA", "CONTO_CASSA", "CONTO_BANCA",
+                "PUNTO_INCONTRO", "EVENTI_GESTIONE", "SOCI_LETTURA", "DOCUMENTI_LETTURA", "DOCUMENTI_RISERVATI");
+        assertThat(permessiDi("VICEPRESIDENTE")).isEqualTo(consultazione);
+        assertThat(permessiDi("SEGRETARIO")).containsExactlyInAnyOrder("CASSA_LETTURA", "SOCI_LETTURA",
+                "SOCI_SCRITTURA", "DOCUMENTI_LETTURA", "DOCUMENTI_RISERVATI", "DOCUMENTI_CARICA");
+        assertThat(permessiDi("CONSIGLIERE")).isEqualTo(consultazione);
+        assertThat(permessiDi("SOCIO")).containsExactly("DOCUMENTI_LETTURA");
+        assertThat(ruoli.tutti()).extracting(RuoliRepository.Ruolo::codice).containsExactly("PRESIDENTE",
+                "VICEPRESIDENTE", "SEGRETARIO", "TESORIERE", "CONSIGLIERE", "AMMINISTRATORE", "SOCIO");
+    }
+
+    private Set<String> permessiDi(String ruolo) {
+        String elenco = ruoli.tutti().stream().filter(r -> r.codice().equals(ruolo)).findFirst().orElseThrow().permessi();
+        return elenco == null ? Set.of() : Set.of(elenco.split(", "));
     }
 }

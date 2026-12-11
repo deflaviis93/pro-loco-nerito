@@ -13,7 +13,7 @@ public record AmministratoreProperties(
         String nome,
         String cognome,
         String password,
-        @DefaultValue({"ADMIN", "TESORIERE"}) List<String> ruoli) {
+        @DefaultValue("AMMINISTRATORE") List<String> ruoli) {
 
     boolean completo() {
         return pieno(username) && pieno(email) && pieno(nome) && pieno(cognome) && pieno(password);

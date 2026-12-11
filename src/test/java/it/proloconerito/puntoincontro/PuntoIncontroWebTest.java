@@ -75,7 +75,7 @@ class PuntoIncontroWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("/conteggio"))));
         mvc.perform(get("/punto-incontro/{id}/conteggio", bar).with(lettore)).andExpect(status().isForbidden());
-        mvc.perform(get("/punto-incontro/{id}/impostazioni", bar).with(lettore)).andExpect(status().isForbidden());
+        mvc.perform(get("/punto-incontro/{id}/partenza", bar).with(lettore)).andExpect(status().isForbidden());
 
         // Il permesso di un conto della cassa non basta
         mvc.perform(get("/punto-incontro/{id}", bar).with(user(utente("CONTO_CASSA")))).andExpect(status().isForbidden());
@@ -191,30 +191,33 @@ class PuntoIncontroWebTest {
     }
 
     @Test
-    void iContantiDiPartenzaSiChiedonoESiImpostano() throws Exception {
+    void iContantiDiPartenzaSiImpostanoUnaVoltaSola() throws Exception {
         long bar = prova.nuovoCassetto("0");
         var serale = user(utente(PERMESSO_BAR));
         mvc.perform(get("/punto-incontro/{id}", bar).with(serale))
                 .andExpect(content().string(containsString("Prima del primo conteggio")));
-        mvc.perform(post("/punto-incontro/{id}/impostazioni", bar).with(serale).with(csrf())
+        mvc.perform(post("/punto-incontro/{id}/partenza", bar).with(serale).with(csrf())
                         .param("data", INIZIO.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Indica quanto c&#39;era")));
-        mvc.perform(post("/punto-incontro/{id}/impostazioni", bar).with(serale).with(csrf())
+        mvc.perform(post("/punto-incontro/{id}/partenza", bar).with(serale).with(csrf())
                         .param("importo", "-1")
                         .param("data", INIZIO.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Non può essere negativo")));
 
-        mvc.perform(post("/punto-incontro/{id}/impostazioni", bar).with(serale).with(csrf())
+        mvc.perform(post("/punto-incontro/{id}/partenza", bar).with(serale).with(csrf())
                         .param("importo", "12.30")
                         .param("data", INIZIO.toString()))
                 .andExpect(redirectedUrl("/punto-incontro/" + bar));
         assertThat(prova.cassetto(bar).contanti()).isEqualByComparingTo("12.30");
         mvc.perform(get("/punto-incontro/{id}", bar).with(serale))
                 .andExpect(content().string(not(containsString("Prima del primo conteggio"))));
-        mvc.perform(get("/punto-incontro/{id}/impostazioni", bar).with(serale))
-                .andExpect(content().string(containsString("Storico")))
-                .andExpect(content().string(containsString("12,30 €")));
+        // Poi non si corregge più dall'app
+        mvc.perform(get("/punto-incontro/{id}/partenza", bar).with(serale)).andExpect(status().isNotFound());
+        mvc.perform(post("/punto-incontro/{id}/partenza", bar).with(serale).with(csrf())
+                        .param("importo", "20").param("data", INIZIO.toString()))
+                .andExpect(status().isNotFound());
+        assertThat(prova.cassetto(bar).contanti()).isEqualByComparingTo("12.30");
     }
 }

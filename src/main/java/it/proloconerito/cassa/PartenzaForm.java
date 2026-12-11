@@ -5,12 +5,10 @@ import java.time.LocalDate;
 
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 /**
  * Saldo di partenza di un conto, o contanti di partenza di un cassetto: quanto c'era il giorno
- * indicato, prima delle registrazioni di quel giorno. Il motivo serve per correggerlo dopo la
- * prima registrazione (lo controlla il database).
+ * indicato, prima delle registrazioni di quel giorno. Si imposta una volta sola.
  */
 public class PartenzaForm {
 
@@ -20,9 +18,6 @@ public class PartenzaForm {
 
     @NotNull(message = "Indica il giorno")
     private LocalDate data;
-
-    @Size(max = 300, message = "Al massimo 300 caratteri")
-    private String motivo;
 
     public static PartenzaForm di(BigDecimal importo, LocalDate data) {
         var form = new PartenzaForm();
@@ -35,8 +30,4 @@ public class PartenzaForm {
     public void setImporto(BigDecimal importo) { this.importo = importo; }
     public LocalDate getData() { return data; }
     public void setData(LocalDate data) { this.data = data; }
-    public String getMotivo() { return motivo; }
-    public void setMotivo(String motivo) {
-        this.motivo = motivo == null || motivo.isBlank() ? null : motivo.strip();
-    }
 }

@@ -66,11 +66,8 @@ public final class UtenteAutenticato implements UserDetails, CredentialsContaine
         return String.join(" · ", daMostrare.stream().map(UtenteAutenticato::leggibile).toList());
     }
 
-    /** ADMIN → "Amministratore", CASSA_SERALE → "Cassa serale". */
+    /** AMMINISTRATORE → "Amministratore". */
     static String leggibile(String ruolo) {
-        if (ruolo.equals("ADMIN")) {
-            return "Amministratore";
-        }
         String testo = ruolo.replace('_', ' ').toLowerCase(Locale.ITALY);
         return Character.toUpperCase(testo.charAt(0)) + testo.substring(1);
     }

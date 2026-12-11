@@ -52,11 +52,14 @@ sotto-package per funzionalità (`sicurezza`, `cassa`, `puntoincontro`, poi `soc
 - Deploy da GitHub Actions via SSH con l'utente `deploy` della VM: la sua chiave ha una
   forced command in `authorized_keys` (può solo lanciare `deploy.sh staging|prod`, niente
   shell né tunnel); host key fissata nei segreti; segreti negli environment GitHub
-  `staging` e `production`. `deploy.sh`: backup → pull → up → health check; se fallisce
+  `staging` e `prod`. `deploy.sh`: backup → pull → up → health check; se fallisce
   NON fa rollback automatico (lo schema Flyway è già cambiato): job rosso, ripristino a mano.
   - staging: automatico a ogni push su `develop` (immagine `:staging`);
   - produzione: dopo la release su `main`, attende l'approvazione con un clic
-    sull'environment `production` (per non riavviare durante una serata).
+    sull'environment `prod` (revisore obbligatorio: per non riavviare durante una serata).
+    Job `release` (CalVer, tag dell'immagine e GitHub Release, note raggruppate da
+    `.github/release.yml`) e `deploy-prod` (`proloco-deploy prod AAAA.M.N`). Segreti
+    dell'environment `prod`: gli stessi dello staging, con una chiave SSH propria.
 - Staging e produzione sulla **stessa VM**: due progetti compose (`proloco-staging`,
   `proloco-prod`), due database distinti, due hostname nel tunnel, limiti di memoria per
   container. Account Oracle da passare a Pay As You Go (evita il recupero delle istanze
@@ -75,7 +78,6 @@ sotto-package per funzionalità (`sicurezza`, `cassa`, `puntoincontro`, poi `soc
 - La VM è condivisa con altri progetti: niente operazioni globali su Docker (niente
   `docker image prune -a`), solo sulle risorse `proloco-*`.
 - Profilo `staging`: fascia "Ambiente di prova" (proprietà `proloco.avviso-ambiente`).
-- Da fare: workflow di release (CalVer) e deploy di produzione.
 
 ## Repository pubblico
 

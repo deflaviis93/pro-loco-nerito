@@ -5,12 +5,102 @@
     --cassa-giroconto: var(--bs-primary);
 }
 
-@media (min-width: 992px) {
-    .menu-laterale {
-        width: 250px;
-        flex-shrink: 0;
+/* Tablet/PC: barra a sinistra, ferma mentre la pagina scorre */
+.menu-laterale {
+    width: 250px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--bs-body-bg);
+}
+
+/* Telefono: barra in basso, a portata di pollice. Le voci si dividono la larghezza in parti
+   uguali; l'area di tocco è tutta la cella (almeno 56 px di altezza). */
+:root { --altezza-barra-basso: 3.75rem; }
+.barra-basso {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    display: flex;
+    background: var(--bs-body-bg);
+    border-top: 1px solid var(--bs-border-color);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+.barra-basso > a, .barra-basso > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--altezza-barra-basso);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .125rem;
+    padding: .375rem .125rem;
+    border: 0;
+    background: none;
+    color: var(--bs-secondary-color);
+    text-decoration: none;
+    font-size: .6875rem;
+    font-weight: 600;
+    line-height: 1.1;
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+}
+.barra-basso .bi { font-size: 1.35rem; line-height: 1; }
+.barra-basso [aria-current="page"], .barra-basso .attiva { color: var(--bs-primary); }
+/* La voce attiva ha anche una "pillola" dietro l'icona (non solo il colore) */
+.barra-basso [aria-current="page"] .bi, .barra-basso .attiva .bi {
+    background: var(--bs-primary-bg-subtle);
+    border-radius: 40px;
+    padding: .125rem 1rem;
+}
+.barra-basso > :active { background: var(--bs-tertiary-bg); }
+
+@media (max-width: 991.98px) {
+    /* Il fondo della pagina non finisce sotto la barra */
+    .barra-basso ~ main {
+        padding-bottom: calc(var(--altezza-barra-basso) + env(safe-area-inset-bottom) + 1.5rem) !important;
+    }
+    /* Con la tastiera aperta la barra salirebbe sopra il modulo: si nasconde */
+    body:has(:is(input:not([type=radio], [type=checkbox], [type=file]), textarea, select):focus) .barra-basso {
+        display: none;
+    }
+    /* Avvisi a scomparsa sopra la barra */
+    body:has(.barra-basso) .avvisi {
+        bottom: calc(var(--altezza-barra-basso) + env(safe-area-inset-bottom)) !important;
+        padding-bottom: 1rem;
     }
 }
+
+/* Pannello "Altro": alto quanto serve, sopra la barra dei gesti */
+.menu-altro.offcanvas-bottom {
+    height: auto;
+    max-height: 85vh;
+    border-top-left-radius: var(--bs-border-radius-lg);
+    border-top-right-radius: var(--bs-border-radius-lg);
+}
+.menu-altro .offcanvas-body { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+.menu-altro [aria-current="page"] { color: var(--bs-primary); font-weight: 600; }
+
+/* Freccia per tornare indietro, in cima alle pagine di dettaglio: grande abbastanza per il dito */
+.indietro {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    min-height: 2.75rem;
+    margin: -.5rem 0 .5rem -.5rem;
+    padding: 0 .5rem;
+    border-radius: 40px;
+    font-weight: 600;
+    text-decoration: none;
+}
+.indietro:hover, .indietro:active { background: var(--bs-primary-bg-subtle); }
 
 /* Colonna di lettura comoda anche su schermi larghi */
 .contenuto {
@@ -71,23 +161,6 @@
     padding: 2px 4px;
 }
 
-/* Barra in alto del telefono: logo e nome a sinistra, menu a destra */
-.barra-telefono {
-    background: var(--bs-body-bg);
-}
-.barra-telefono .nome-app {
-    font-family: var(--pl-titoli);
-    font-weight: 700;
-    font-size: 1.1rem;
-}
-
-/* Menu a scomparsa sul telefono: i pulsanti in fondo restano sopra la barra dei gesti */
-@media (max-width: 991.98px) {
-    .menu-laterale .offcanvas-body {
-        padding-bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
-    }
-}
-
 /* Righe di movimento che aprono la pagina del movimento */
 .movimento > a { border-radius: var(--bs-border-radius); margin-inline: -0.5rem; padding-inline: 0.5rem; }
 .movimento > a:hover, .movimento > a:focus-visible { background: var(--bs-tertiary-bg); }
@@ -134,3 +207,23 @@
 /* Pagina in preparazione (foto ancora da ridurre) */
 .anteprima.in-preparazione img { opacity: 0.5; }
 .anteprima .spinner-border { position: absolute; top: 2.25rem; left: 2.25rem; }
+
+/* Home: azioni rapide, riquadri grandi che si dividono la riga (il conteggio di chiusura su una riga sua) */
+.azioni { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: .5rem; }
+.azione {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .375rem;
+    min-height: 5.5rem; padding: .75rem; text-align: center; font-weight: 600; text-decoration: none;
+    border-radius: var(--bs-border-radius-lg); border: 1px solid var(--colore-azione-bordo, var(--bs-border-color));
+    background: var(--colore-azione-sfondo, var(--bs-body-bg)); color: var(--colore-azione, var(--bs-body-color));
+    -webkit-tap-highlight-color: transparent;
+}
+.azione .bi { font-size: 1.75rem; line-height: 1; }
+.azione:active { filter: brightness(.95); }
+.azione-conteggio {
+    grid-column: 1 / -1; flex-direction: row; min-height: 4rem; font-size: 1.1rem;
+    --colore-azione: var(--pl-testo-pulsante); --colore-azione-sfondo: var(--bs-primary); --colore-azione-bordo: var(--bs-primary);
+}
+.azione-spesa { --colore-azione: var(--bs-danger-text-emphasis); --colore-azione-sfondo: var(--bs-danger-bg-subtle); --colore-azione-bordo: var(--bs-danger-border-subtle); }
+.azione-entrata { --colore-azione: var(--bs-success-text-emphasis); --colore-azione-sfondo: var(--bs-success-bg-subtle); --colore-azione-bordo: var(--bs-success-border-subtle); }
+.azione-giroconto { --colore-azione: var(--bs-primary-text-emphasis); --colore-azione-sfondo: var(--bs-primary-bg-subtle); --colore-azione-bordo: var(--bs-primary-border-subtle); }
+.azione-sezione .bi { color: var(--bs-primary); }

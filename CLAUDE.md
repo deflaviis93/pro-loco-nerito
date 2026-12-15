@@ -238,13 +238,18 @@ Niente `VERBALI_SCRITTURA` finché non ci sono i verbali.
 
 ## UI
 
-- Mobile first, menu laterale (offcanvas Bootstrap `offcanvas-lg`: drawer da destra su telefono,
-  barra fissa a sinistra da tablet/PC), pulsante "+" contestuale in basso a destra.
+- Mobile first, pochi tocchi. Menu da `web/Navigazione` (`@ControllerAdvice`, `${nav}`: voci dai
+  permessi e voce della pagina aperta, `aria-current`). Telefono: **barra in basso** con Home + le prime 3
+  sezioni visibili + "Altro" (pannello `offcanvas-bottom` con le altre sezioni, Profilo ed Esci); si
+  nasconde quando un campo ha il focus (tastiera). Da tablet/PC (≥ lg): barra fissa a sinistra con tutte le voci.
+- **Home con azioni rapide** (`web/HomeController`): conteggio di chiusura, spesa, entrata, giroconto
+  (solo per chi può), avvisi (partenze da impostare, spese senza giustificativo), totale dei conti e
+  contanti nel cassetto; chi non ha la cassa vede le sue sezioni.
 - Niente titolo in cima alle pagine (la sezione la dice il menu): `<h1 class="visually-hidden">`
   per i lettori di schermo. Il titolo resta visibile solo dove è un dato (nome del socio,
   dell'evento, titolo del documento, descrizione del movimento).
-  Gesti sul telefono (`js/app.js`): swipe a sinistra dalla metà destra apre il menu, a destra lo
-  chiude o, dalla metà sinistra, torna indietro (non con un modulo compilato a metà).
+  Pagine di dettaglio: freccia indietro in cima (`<a class="indietro">`, area di tocco 44 px).
+  **Niente gesti di swipe** (tolti: indietro = tasto di sistema o freccia).
 - Tema (`static/css/tema.css`, sopra Bootstrap) dal sito della Pro Loco: blu `#2f55a8`, giallo,
   verde, rosso del logo, sfondo carta `#fbf8f2`, notte blu in modalità scura, striscia a quattro
   colori in cima, pulsanti a pillola, font Fraunces (titoli) e Plus Jakarta Sans (testo) ospitati

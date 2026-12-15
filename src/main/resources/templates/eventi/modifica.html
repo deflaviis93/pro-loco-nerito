@@ -7,7 +7,7 @@
     <th:block th:replace="~{componenti :: menu}"></th:block>
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
-        <a th:href="${evento} ? @{/eventi/{id}(id=${evento.id})} : @{/eventi}" class="small text-decoration-none d-inline-block mb-3">
+        <a th:href="${evento} ? @{/eventi/{id}(id=${evento.id})} : @{/eventi}" class="indietro">
             <i class="bi bi-arrow-left"></i> <span th:text="${evento} ? ${evento.nome} : 'Eventi'">Eventi</span></a>
         <h1 class="visually-hidden" th:text="${evento} ? 'Modifica evento' : 'Nuovo evento'">Nuovo evento</h1>
         <div th:replace="~{componenti :: messaggi}"></div>

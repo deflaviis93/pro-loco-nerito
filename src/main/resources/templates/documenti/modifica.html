@@ -7,7 +7,7 @@
     <th:block th:replace="~{componenti :: menu}"></th:block>
 
     <main class="flex-grow-1 p-3 p-lg-4 contenuto">
-        <a th:href="${documento} ? @{/documenti/{id}(id=${documento.id})} : @{/documenti}" class="small text-decoration-none d-inline-block mb-3">
+        <a th:href="${documento} ? @{/documenti/{id}(id=${documento.id})} : @{/documenti}" class="indietro">
             <i class="bi bi-arrow-left"></i> <span th:text="${documento} ? ${documento.titolo} : 'Documenti'">Documenti</span></a>
         <h1 class="visually-hidden" th:text="${documento} ? 'Modifica documento' : 'Carica un documento'">Carica un documento</h1>
         <div class="alert alert-danger" th:if="${errore}" th:text="${errore}" role="alert"></div>

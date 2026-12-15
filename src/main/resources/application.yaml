@@ -106,5 +106,14 @@ proloco:
     # Indirizzo pubblico dell'app, per i link nelle email (es. https://cassa.example.org)
     url-base: ${PROLOCO_EMAIL_URL_BASE:http://localhost:8080}
 
+# Log: in ogni riga l'id dell'utente della richiesta, [-] fuori dalle richieste (web/UtenteNeiLog).
+# Nei log niente importi, descrizioni o dati personali: solo id e codici.
+# Chi ha fatto cosa, in modo permanente, sta nel database (registro_attivita, registrato_da...).
+logging:
+  pattern:
+    level: "%5p [%X{utente:--}]"
+  level:
+    it.proloconerito: info
+
 # Date nei form in formato ISO (aaaa-mm-gg), quello dei campi <input type="date">
 spring.mvc.format.date: iso

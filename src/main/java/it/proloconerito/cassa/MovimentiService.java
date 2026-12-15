@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
@@ -19,6 +21,8 @@ import it.proloconerito.cassa.GiustificativiRepository.FileCaricato;
  */
 @Service
 public class MovimentiService {
+
+    private static final Logger log = LoggerFactory.getLogger(MovimentiService.class);
 
     static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -158,6 +162,13 @@ public class MovimentiService {
             Esito esito = transazione.execute(stato -> inserisci(conto, tipo, form, utenteId, pagine));
             if (esito.movimentoId() == null) {
                 giustificativi.eliminaDallArchivio(pagine);
+                log.info("{} già registrata (stesso modulo inviato due volte): niente di nuovo", tipo);
+            } else if (esito.numeroProg() == null) {
+                log.info("{} registrata: movimento {}, conto {}, utente {}", tipo, esito.movimentoId(),
+                        conto.codice(), utenteId);
+            } else {
+                log.info("{} registrata: movimento {}, conto {}, utente {}, giustificativo n. {}", tipo,
+                        esito.movimentoId(), conto.codice(), utenteId, esito.numeroProg());
             }
             return esito;
         } catch (RuntimeException e) {

@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -12,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import it.proloconerito.email.ImpostazioniEmail;
 import it.proloconerito.email.InvioEmail;
 import it.proloconerito.email.ModelliEmail;
+import it.proloconerito.registro.Azione;
+import it.proloconerito.registro.Oggetto;
+import it.proloconerito.registro.RegistroAttivita;
 import it.proloconerito.sicurezza.TokenUtenti.Tipo;
 
 /**
@@ -20,6 +25,8 @@ import it.proloconerito.sicurezza.TokenUtenti.Tipo;
  */
 @Service
 public class Accessi {
+
+    private static final Logger log = LoggerFactory.getLogger(Accessi.class);
 
     public static final Duration DURATA_INVITO = Duration.ofDays(7);
     public static final Duration DURATA_RESET = Duration.ofHours(1);
@@ -38,26 +45,29 @@ public class Accessi {
     private final InvioEmail invioEmail;
     private final ImpostazioniEmail impostazioni;
     private final ModelliEmail modelli;
+    private final RegistroAttivita registro;
 
     public Accessi(JdbcClient jdbc, TokenUtenti token, PasswordEncoder passwordEncoder, InvioEmail invioEmail,
-                   ImpostazioniEmail impostazioni, ModelliEmail modelli) {
+                   ImpostazioniEmail impostazioni, ModelliEmail modelli, RegistroAttivita registro) {
         this.jdbc = jdbc;
         this.token = token;
         this.passwordEncoder = passwordEncoder;
         this.invioEmail = invioEmail;
         this.impostazioni = impostazioni;
         this.modelli = modelli;
+        this.registro = registro;
     }
 
     /**
      * Manda l'invito: chi non ha ruoli riceve SOCIO. I controlli su chi può
      * invitare chi sono nel chiamante (AccessoSoci).
      *
+     * @param invitatoDa chi manda l'invito, per il registro delle attività
      * @throws IllegalStateException se l'utente non ha l'email, ha già una password o non può entrare
      * @throws it.proloconerito.email.EmailNonInviata se la spedizione fallisce (non resta nulla: si può riprovare)
      */
     @Transactional
-    public void invita(long utenteId) {
+    public void invita(long utenteId, long invitatoDa) {
         Destinatario d = jdbc.sql("""
                 SELECT id, email, nome FROM utenti
                 WHERE id = :id AND email IS NOT NULL AND password_hash IS NULL
@@ -77,6 +87,7 @@ public class Accessi {
         invioEmail.invia(modelli.componi("invito", d.email(), Map.of(
                 "nome", d.nome(), "email", d.email(), "link", link,
                 "giorni", String.valueOf(DURATA_INVITO.toDays()))));
+        registro.annota(invitatoDa, Azione.INVITO_INVIATO, Oggetto.SOCIO, utenteId);
     }
 
     /**
@@ -101,6 +112,7 @@ public class Accessi {
                 + token.crea(d.get().id(), Tipo.RESET_PASSWORD, DURATA_RESET));
         invioEmail.invia(modelli.componi("reimposta", d.get().email(), Map.of(
                 "nome", d.get().nome(), "email", d.get().email(), "link", link)));
+        log.info("Link per reimpostare la password inviato all'utente {}", d.get().id());
     }
 
     /** Il nome di chi ha il token, se è valido: per salutarlo nella pagina. */
@@ -134,6 +146,7 @@ public class Accessi {
         jdbc.sql("UPDATE utenti SET password_hash = :hash WHERE id = :id")
                 .param("hash", passwordEncoder.encode(nuova)).param("id", utenteId).update();
         token.chiudiTutti(utenteId);
+        registro.annota(utenteId, Azione.PASSWORD_CAMBIATA, Oggetto.SOCIO, utenteId);
         return true;
     }
 
@@ -147,6 +160,8 @@ public class Accessi {
         jdbc.sql("UPDATE utenti SET password_hash = :hash WHERE id = :id")
                 .param("hash", passwordEncoder.encode(password)).param("id", utente.get()).update();
         token.chiudiTutti(utente.get());
+        registro.annota(utente.get(), tipo == Tipo.INVITO ? Azione.INVITO_ACCETTATO : Azione.PASSWORD_REIMPOSTATA,
+                Oggetto.SOCIO, utente.get());
         return true;
     }
 

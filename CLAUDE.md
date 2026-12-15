@@ -168,10 +168,17 @@ di GitHub (impostata in `git config --local user.email`).
   al database, chiamando la funzione con il motivo (i saldi si ricalcolano; nel cassetto cambiano
   `inizio` e `incasso` della prima serata). Niente "movimenti di rettifica": falserebbero il
   rendiconto. I nomi dei due conti non si cambiano dall'app.
+- **registro_attivita** (V13, package `registro`): chi ha fatto cosa, e quando, per ciò che non ha già
+  `registrato_da`/`caricato_da` nella sua tabella (soci, accessi, inviti, password, ruoli, eventi e voci,
+  modifiche e archiviazione dei documenti, motivo senza documento). Sola aggiunta (niente UPDATE/DELETE
+  per `proloco_app`); `RegistroAttivita.annota` vuole una transazione in corso (`MANDATORY`: si annota
+  insieme all'operazione, di solito con `TransactionTemplate`) e scrive la stessa riga nel log. Nei
+  dettagli solo codici e **nomi** dei campi cambiati (`CampiCambiati`), mai i valori. Niente riga se
+  non cambia nulla. Per ora si consulta solo dal database (nessuna pagina).
 - Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
 - Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
-  conti, movimenti, cassetti, serate, documenti e giustificativi; su conti e cassetti UPDATE solo
-  del nome, V11). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
+  conti, movimenti, cassetti, serate, documenti e giustificativi, né UPDATE/DELETE su
+  `registro_attivita`; su conti e cassetti UPDATE solo del nome, V11). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
 
 ## Regole di dominio
 
@@ -190,6 +197,11 @@ di GitHub (impostata in `git config --local user.email`).
   In locale Mailpit (`docker compose up -d mailpit`, http://localhost:8025). Variabili `MAIL_*`,
   `PROLOCO_EMAIL_MITTENTE`, `PROLOCO_EMAIL_URL_BASE` (indirizzo fisso dei link, mai preso dalla richiesta).
 - Soldi: `BigDecimal` in Java, `numeric(12,2)` nel DB, mai `double`.
+- Log (console → `docker logs`, a rotazione in `deploy/compose.yaml`): id dell'utente in ogni riga
+  (`web/UtenteNeiLog`, MDC `utente`), accessi riusciti/falliti e uscite (`sicurezza/EventiAccesso`, mai il
+  nome digitato), accessi negati (`AccessoNegatoNeiLog`), registrazioni di cassa e serate con id e conto,
+  errori imprevisti del database (`ErroriDatabase`). **Mai importi, descrizioni o dati personali nei log**:
+  solo id e codici.
 
 ## Ruoli (V12)
 
@@ -226,13 +238,18 @@ Niente `VERBALI_SCRITTURA` finché non ci sono i verbali.
 
 ## UI
 
-- Mobile first, menu laterale (offcanvas Bootstrap `offcanvas-lg`: drawer da destra su telefono,
-  barra fissa a sinistra da tablet/PC), pulsante "+" contestuale in basso a destra.
+- Mobile first, pochi tocchi. Menu da `web/Navigazione` (`@ControllerAdvice`, `${nav}`: voci dai
+  permessi e voce della pagina aperta, `aria-current`). Telefono: **barra in basso** con Home + le prime 3
+  sezioni visibili + "Altro" (pannello `offcanvas-bottom` con le altre sezioni, Profilo ed Esci); si
+  nasconde quando un campo ha il focus (tastiera). Da tablet/PC (≥ lg): barra fissa a sinistra con tutte le voci.
+- **Home con azioni rapide** (`web/HomeController`): conteggio di chiusura, spesa, entrata, giroconto
+  (solo per chi può), avvisi (partenze da impostare, spese senza giustificativo), totale dei conti e
+  contanti nel cassetto; chi non ha la cassa vede le sue sezioni.
 - Niente titolo in cima alle pagine (la sezione la dice il menu): `<h1 class="visually-hidden">`
   per i lettori di schermo. Il titolo resta visibile solo dove è un dato (nome del socio,
   dell'evento, titolo del documento, descrizione del movimento).
-  Gesti sul telefono (`js/app.js`): swipe a sinistra dalla metà destra apre il menu, a destra lo
-  chiude o, dalla metà sinistra, torna indietro (non con un modulo compilato a metà).
+  Pagine di dettaglio: freccia indietro in cima (`<a class="indietro">`, area di tocco 44 px).
+  **Niente gesti di swipe** (tolti: indietro = tasto di sistema o freccia).
 - Tema (`static/css/tema.css`, sopra Bootstrap) dal sito della Pro Loco: blu `#2f55a8`, giallo,
   verde, rosso del logo, sfondo carta `#fbf8f2`, notte blu in modalità scura, striscia a quattro
   colori in cima, pulsanti a pillola, font Fraunces (titoli) e Plus Jakarta Sans (testo) ospitati

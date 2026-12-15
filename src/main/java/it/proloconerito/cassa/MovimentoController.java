@@ -17,7 +17,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +35,9 @@ import it.proloconerito.archivio.ArchivioFile;
 import it.proloconerito.archivio.ArchivioNonDisponibile;
 import it.proloconerito.archivio.FileRicevuto;
 import it.proloconerito.cassa.MovimentiRepository.DettaglioMovimento;
+import it.proloconerito.registro.Azione;
+import it.proloconerito.registro.Oggetto;
+import it.proloconerito.registro.RegistroAttivita;
 import it.proloconerito.sicurezza.UtenteAutenticato;
 import it.proloconerito.web.ErroriDatabase;
 
@@ -45,16 +51,22 @@ import it.proloconerito.web.ErroriDatabase;
 @RequestMapping("/cassa")
 public class MovimentoController {
 
+    private static final Logger log = LoggerFactory.getLogger(MovimentoController.class);
+
     private final MovimentiRepository movimenti;
     private final GiustificativiRepository giustificativi;
     private final GiustificativiService servizio;
     private final ContiRepository conti;
     private final AccessoConti accesso;
     private final ArchivioFile archivio;
+    private final RegistroAttivita registro;
+    private final TransactionTemplate transazione;
 
     public MovimentoController(MovimentiRepository movimenti, GiustificativiRepository giustificativi,
                                GiustificativiService servizio, ContiRepository conti, AccessoConti accesso,
-                               ArchivioFile archivio) {
+                               ArchivioFile archivio, RegistroAttivita registro, TransactionTemplate transazione) {
+        this.registro = registro;
+        this.transazione = transazione;
         this.movimenti = movimenti;
         this.giustificativi = giustificativi;
         this.servizio = servizio;
@@ -104,6 +116,7 @@ public class MovimentoController {
         if (!giustificativi.annulla(id, giustificativo, utente.getId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
+        log.info("Giustificativo {} del movimento {} annullato dall'utente {}", giustificativo, id, utente.getId());
         redirect.addFlashAttribute("messaggio", "Giustificativo tolto.");
         return "redirect:/cassa/movimenti/" + id;
     }
@@ -121,7 +134,13 @@ public class MovimentoController {
             redirect.addFlashAttribute("errore", "Il motivo può avere al massimo 300 caratteri.");
             return "redirect:/cassa/movimenti/" + id;
         }
-        movimenti.impostaMotivoSenzaDocumento(id, pulito);
+        if (!java.util.Objects.equals(pulito, m.motivoSenzaDocumento())) {
+            transazione.executeWithoutResult(stato -> {
+                movimenti.impostaMotivoSenzaDocumento(id, pulito);
+                registro.annota(utente.getId(), Azione.MOTIVO_SENZA_DOCUMENTO, Oggetto.MOVIMENTO, id,
+                        pulito == null ? "tolto" : "impostato");
+            });
+        }
         redirect.addFlashAttribute("messaggio", pulito == null ? "Motivo tolto." : "Motivo salvato.");
         return "redirect:/cassa/movimenti/" + id;
     }

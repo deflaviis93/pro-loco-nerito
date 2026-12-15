@@ -61,6 +61,13 @@ services:
       # Solo in locale: dall'esterno si arriva soltanto tramite Cloudflare Tunnel
       - "127.0.0.1:${PORTA_APP:?}:8080"
     mem_limit: 768m
+    # Log dell'app (docker logs) a rotazione: al massimo 5 file da 10 MB.
+    # Solo per questo container: la VM è condivisa, niente modifiche globali a Docker
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
 volumes:
   db-dati:

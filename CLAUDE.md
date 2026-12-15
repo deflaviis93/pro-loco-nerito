@@ -168,10 +168,17 @@ di GitHub (impostata in `git config --local user.email`).
   al database, chiamando la funzione con il motivo (i saldi si ricalcolano; nel cassetto cambiano
   `inizio` e `incasso` della prima serata). Niente "movimenti di rettifica": falserebbero il
   rendiconto. I nomi dei due conti non si cambiano dall'app.
+- **registro_attivita** (V13, package `registro`): chi ha fatto cosa, e quando, per ciò che non ha già
+  `registrato_da`/`caricato_da` nella sua tabella (soci, accessi, inviti, password, ruoli, eventi e voci,
+  modifiche e archiviazione dei documenti, motivo senza documento). Sola aggiunta (niente UPDATE/DELETE
+  per `proloco_app`); `RegistroAttivita.annota` vuole una transazione in corso (`MANDATORY`: si annota
+  insieme all'operazione, di solito con `TransactionTemplate`) e scrive la stessa riga nel log. Nei
+  dettagli solo codici e **nomi** dei campi cambiati (`CampiCambiati`), mai i valori. Niente riga se
+  non cambia nulla. Per ora si consulta solo dal database (nessuna pagina).
 - Viste: `v_saldi`, `v_bilancio_eventi`, `v_uscite_da_completare`.
 - Utenti Postgres: `proloco_owner` (solo Flyway) e `proloco_app` (runtime, senza DELETE su
-  conti, movimenti, cassetti, serate, documenti e giustificativi; su conti e cassetti UPDATE solo
-  del nome, V11). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
+  conti, movimenti, cassetti, serate, documenti e giustificativi, né UPDATE/DELETE su
+  `registro_attivita`; su conti e cassetti UPDATE solo del nome, V11). Placeholder Flyway `${app_user}`. Script `docker/01-crea-utenti.sh`.
 
 ## Regole di dominio
 
@@ -190,6 +197,11 @@ di GitHub (impostata in `git config --local user.email`).
   In locale Mailpit (`docker compose up -d mailpit`, http://localhost:8025). Variabili `MAIL_*`,
   `PROLOCO_EMAIL_MITTENTE`, `PROLOCO_EMAIL_URL_BASE` (indirizzo fisso dei link, mai preso dalla richiesta).
 - Soldi: `BigDecimal` in Java, `numeric(12,2)` nel DB, mai `double`.
+- Log (console → `docker logs`, a rotazione in `deploy/compose.yaml`): id dell'utente in ogni riga
+  (`web/UtenteNeiLog`, MDC `utente`), accessi riusciti/falliti e uscite (`sicurezza/EventiAccesso`, mai il
+  nome digitato), accessi negati (`AccessoNegatoNeiLog`), registrazioni di cassa e serate con id e conto,
+  errori imprevisti del database (`ErroriDatabase`). **Mai importi, descrizioni o dati personali nei log**:
+  solo id e codici.
 
 ## Ruoli (V12)
 

@@ -18,6 +18,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import it.proloconerito.registro.Azione;
+import it.proloconerito.registro.Oggetto;
+import it.proloconerito.registro.RegistroAttivita;
+
 /**
  * Ruoli di un utente: solo con UTENTI_GESTIONE (regola in SicurezzaConfig).
  * Non si può restare senza nessuno che gestisca gli utenti.
@@ -33,10 +37,12 @@ public class RuoliController {
 
     private final RuoliRepository ruoli;
     private final JdbcClient jdbc;
+    private final RegistroAttivita registro;
 
-    public RuoliController(RuoliRepository ruoli, JdbcClient jdbc) {
+    public RuoliController(RuoliRepository ruoli, JdbcClient jdbc, RegistroAttivita registro) {
         this.ruoli = ruoli;
         this.jdbc = jdbc;
+        this.registro = registro;
     }
 
     @GetMapping
@@ -63,10 +69,19 @@ public class RuoliController {
             model.addAttribute("errore", "Deve restare almeno un utente che gestisce gli utenti.");
             return mostra(model, utente, nuovi);
         }
+        Set<String> prima = new TreeSet<>(ruoli.diUtente(id));
         ruoli.imposta(id, nuovi);
+        if (!prima.equals(nuovi)) {
+            registro.annota(io.getId(), Azione.RUOLI_CAMBIATI, Oggetto.SOCIO, id,
+                    "ruoli: " + elenco(prima) + " → " + elenco(nuovi));
+        }
         redirect.addFlashAttribute("messaggio", "Ruoli salvati: valgono dal prossimo accesso di "
                 + utente.nome() + ".");
         return "redirect:/soci/" + id;
+    }
+
+    private static String elenco(Set<String> codici) {
+        return codici.isEmpty() ? "nessuno" : String.join(", ", codici);
     }
 
     private String mostra(Model model, Intestazione utente, Set<String> assegnati) {

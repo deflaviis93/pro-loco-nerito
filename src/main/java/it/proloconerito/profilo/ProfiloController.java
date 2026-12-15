@@ -3,6 +3,7 @@ package it.proloconerito.profilo;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
@@ -13,6 +14,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import it.proloconerito.registro.Azione;
+import it.proloconerito.registro.CampiCambiati;
+import it.proloconerito.registro.Oggetto;
+import it.proloconerito.registro.RegistroAttivita;
 import it.proloconerito.sicurezza.Accessi;
 import it.proloconerito.sicurezza.TokenUtenti;
 import it.proloconerito.sicurezza.UtenteAutenticato;
@@ -31,11 +36,16 @@ public class ProfiloController {
     private final SociRepository soci;
     private final Accessi accessi;
     private final TokenUtenti token;
+    private final RegistroAttivita registro;
+    private final TransactionTemplate transazione;
 
-    public ProfiloController(SociRepository soci, Accessi accessi, TokenUtenti token) {
+    public ProfiloController(SociRepository soci, Accessi accessi, TokenUtenti token, RegistroAttivita registro,
+                             TransactionTemplate transazione) {
         this.soci = soci;
         this.accessi = accessi;
         this.token = token;
+        this.registro = registro;
+        this.transazione = transazione;
     }
 
     @GetMapping
@@ -52,8 +62,19 @@ public class ProfiloController {
         if (errori.hasErrors()) {
             return mostra(model, io, form, new CambioPasswordForm());
         }
-        soci.aggiornaRecapiti(io.id(), form.getTelefono(), form.getIndirizzo(), form.getCap(), form.getComune(),
-                form.getProvincia());
+        CampiCambiati cambiati = CampiCambiati.nuovo()
+                .campo("telefono", io.telefono(), form.getTelefono())
+                .campo("indirizzo", io.indirizzo(), form.getIndirizzo())
+                .campo("cap", io.cap(), form.getCap())
+                .campo("comune", io.comune(), form.getComune())
+                .campo("provincia", io.provincia(), form.getProvincia());
+        transazione.executeWithoutResult(stato -> {
+            soci.aggiornaRecapiti(io.id(), form.getTelefono(), form.getIndirizzo(), form.getCap(), form.getComune(),
+                    form.getProvincia());
+            if (!cambiati.vuoto()) {
+                registro.annota(io.id(), Azione.RECAPITI_MODIFICATI, Oggetto.SOCIO, io.id(), cambiati.dettagli());
+            }
+        });
         redirect.addFlashAttribute("messaggio", "Recapiti salvati.");
         return "redirect:/profilo";
     }
@@ -83,7 +104,10 @@ public class ProfiloController {
     public String esciOvunque(@AuthenticationPrincipal UtenteAutenticato utente,
                               jakarta.servlet.http.HttpServletRequest richiesta,
                               jakarta.servlet.http.HttpServletResponse risposta) {
-        token.dimenticaDispositivi(utente.getId());
+        transazione.executeWithoutResult(stato -> {
+            token.dimenticaDispositivi(utente.getId());
+            registro.annota(utente.getId(), Azione.DISPOSITIVI_CHIUSI, Oggetto.SOCIO, utente.getId());
+        });
         var autenticazione = org.springframework.security.core.context.SecurityContextHolder.getContext()
                 .getAuthentication();
         new org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler()

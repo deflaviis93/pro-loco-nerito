@@ -109,9 +109,9 @@ public class EventiRepository {
         return jdbc.sql("SELECT * FROM voci_evento WHERE id = :id").param("id", id).query(VoceEvento.class).optional();
     }
 
-    public void inserisciVoce(long eventoId, String nome) {
-        jdbc.sql("INSERT INTO voci_evento (evento_id, nome) VALUES (:e, :nome)")
-                .param("e", eventoId).param("nome", nome).update();
+    public long inserisciVoce(long eventoId, String nome) {
+        return jdbc.sql("INSERT INTO voci_evento (evento_id, nome) VALUES (:e, :nome) RETURNING id")
+                .param("e", eventoId).param("nome", nome).query(Long.class).single();
     }
 
     public void attivaVoce(long voceId, boolean attiva) {

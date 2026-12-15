@@ -93,7 +93,9 @@ public class GiustificativiService {
         }
         List<FileCaricato> caricati = salvaNellArchivio(file);
         try {
-            return giustificativi.inserisci(movimentoId, utenteId, caricati);
+            long numero = giustificativi.inserisci(movimentoId, utenteId, caricati);
+            log.info("Giustificativo n. {} aggiunto al movimento {} dall'utente {}", numero, movimentoId, utenteId);
+            return numero;
         } catch (RuntimeException e) {
             eliminaDallArchivio(caricati);
             throw e;

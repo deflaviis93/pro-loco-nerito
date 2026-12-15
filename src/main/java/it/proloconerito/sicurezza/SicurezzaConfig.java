@@ -13,9 +13,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.rememberme.JdbcTokenRepositoryImpl;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+
+import it.proloconerito.web.UtenteNeiLog;
 
 @Configuration
 public class SicurezzaConfig {
@@ -88,7 +91,10 @@ public class SicurezzaConfig {
                 // Con i token nel database la chiave serve solo a riconoscere l'autenticazione
                 .key(UUID.randomUUID().toString()))
             .logout(logout -> logout
-                .logoutSuccessUrl("/login?logout"));
+                .logoutSuccessUrl("/login?logout"))
+            // Log: l'id dell'utente in ogni riga, gli accessi negati (gli accessi in EventiAccesso)
+            .addFilterAfter(new UtenteNeiLog(), AnonymousAuthenticationFilter.class)
+            .exceptionHandling(eccezioni -> eccezioni.accessDeniedHandler(new AccessoNegatoNeiLog()));
         return http.build();
     }
 

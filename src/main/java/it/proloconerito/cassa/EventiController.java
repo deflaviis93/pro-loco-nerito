@@ -4,6 +4,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
@@ -16,6 +17,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import it.proloconerito.registro.Azione;
+import it.proloconerito.registro.CampiCambiati;
+import it.proloconerito.registro.Oggetto;
+import it.proloconerito.registro.RegistroAttivita;
 import it.proloconerito.sicurezza.UtenteAutenticato;
 import it.proloconerito.web.ErroriDatabase;
 
@@ -31,10 +36,15 @@ public class EventiController {
 
     private final EventiRepository eventi;
     private final EventiService servizio;
+    private final RegistroAttivita registro;
+    private final TransactionTemplate transazione;
 
-    public EventiController(EventiRepository eventi, EventiService servizio) {
+    public EventiController(EventiRepository eventi, EventiService servizio, RegistroAttivita registro,
+                            TransactionTemplate transazione) {
         this.eventi = eventi;
         this.servizio = servizio;
+        this.registro = registro;
+        this.transazione = transazione;
     }
 
     @GetMapping
@@ -57,15 +67,19 @@ public class EventiController {
     }
 
     @PostMapping
-    public String crea(@Validated @ModelAttribute("form") EventoForm form, BindingResult errori, Model model,
-                       RedirectAttributes redirect) {
+    public String crea(@Validated @ModelAttribute("form") EventoForm form, BindingResult errori,
+                       @AuthenticationPrincipal UtenteAutenticato utente, Model model, RedirectAttributes redirect) {
         controllaDate(form, errori);
         if (errori.hasErrors()) {
             return mostraForm(model, form, null);
         }
         long id;
         try {
-            id = eventi.inserisci(form);
+            id = transazione.execute(stato -> {
+                long nuovo = eventi.inserisci(form);
+                registro.annota(utente.getId(), Azione.EVENTO_CREATO, Oggetto.EVENTO, nuovo);
+                return nuovo;
+            });
         } catch (DataAccessException e) {
             model.addAttribute("errore", ErroriDatabase.messaggio(e));
             return mostraForm(model, form, null);
@@ -82,14 +96,26 @@ public class EventiController {
 
     @PostMapping("/{id}")
     public String salva(@PathVariable long id, @Validated @ModelAttribute("form") EventoForm form,
-                        BindingResult errori, Model model, RedirectAttributes redirect) {
+                        BindingResult errori, @AuthenticationPrincipal UtenteAutenticato utente, Model model,
+                        RedirectAttributes redirect) {
         Evento evento = trova(id);
         controllaDate(form, errori);
         if (errori.hasErrors()) {
             return mostraForm(model, form, evento);
         }
         try {
-            eventi.aggiorna(id, form);
+            CampiCambiati cambiati = CampiCambiati.nuovo()
+                    .campo("nome", evento.nome(), form.getNome())
+                    .campo("data di inizio", evento.dataInizio(), form.getDataInizio())
+                    .campo("data di fine", evento.dataFine(), form.getDataFine())
+                    .campo("note", evento.note(), form.getNote())
+                    .campo("archiviato", !evento.attivo(), !form.isAttivo());
+            transazione.executeWithoutResult(stato -> {
+                eventi.aggiorna(id, form);
+                if (!cambiati.vuoto()) {
+                    registro.annota(utente.getId(), Azione.EVENTO_MODIFICATO, Oggetto.EVENTO, id, cambiati.dettagli());
+                }
+            });
         } catch (DataAccessException e) {
             model.addAttribute("errore", ErroriDatabase.messaggio(e));
             return mostraForm(model, form, evento);
@@ -99,14 +125,16 @@ public class EventiController {
     }
 
     @PostMapping("/{id}/voci")
-    public String nuovaVoce(@PathVariable long id, @RequestParam String nome, RedirectAttributes redirect) {
+    public String nuovaVoce(@PathVariable long id, @RequestParam String nome,
+                            @AuthenticationPrincipal UtenteAutenticato utente, RedirectAttributes redirect) {
         trova(id);
         String pulito = nome == null ? "" : nome.strip();
         if (pulito.isEmpty() || pulito.length() > 60) {
             redirect.addFlashAttribute("erroreVoce", "Scrivi il nome della voce (al massimo 60 caratteri).");
         } else {
             try {
-                eventi.inserisciVoce(id, pulito);
+                transazione.executeWithoutResult(stato -> registro.annota(utente.getId(), Azione.VOCE_CREATA,
+                        Oggetto.VOCE_EVENTO, eventi.inserisciVoce(id, pulito), "evento " + id));
                 redirect.addFlashAttribute("messaggio", "Voce \"" + pulito + "\" aggiunta.");
             } catch (DataAccessException e) {
                 redirect.addFlashAttribute("erroreVoce", "Esiste già una voce con questo nome.");
@@ -117,10 +145,17 @@ public class EventiController {
 
     /** Archivia (attiva = false) o riattiva una voce: le voci non si cancellano. */
     @PostMapping("/{id}/voci/{voceId}")
-    public String attivaVoce(@PathVariable long id, @PathVariable long voceId, @RequestParam boolean attiva) {
-        eventi.voce(voceId).filter(v -> v.eventoId() == id)
+    public String attivaVoce(@PathVariable long id, @PathVariable long voceId, @RequestParam boolean attiva,
+                             @AuthenticationPrincipal UtenteAutenticato utente) {
+        VoceEvento voce = eventi.voce(voceId).filter(v -> v.eventoId() == id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        eventi.attivaVoce(voceId, attiva);
+        if (voce.attiva() != attiva) {
+            transazione.executeWithoutResult(stato -> {
+                eventi.attivaVoce(voceId, attiva);
+                registro.annota(utente.getId(), attiva ? Azione.VOCE_RIATTIVATA : Azione.VOCE_ARCHIVIATA,
+                        Oggetto.VOCE_EVENTO, voceId, "evento " + id);
+            });
+        }
         return "redirect:/eventi/" + id + "/modifica#voci";
     }
 

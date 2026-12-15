@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,8 @@ import it.proloconerito.cassa.RegistrazioneNonValida;
  */
 @Service
 public class PuntoIncontroService {
+
+    private static final Logger log = LoggerFactory.getLogger(PuntoIncontroService.class);
 
     static final String BANCONOTE_NON_VALIDE = "Le banconote devono essere un multiplo di 5 €.";
     static final String VERSATO_NON_VALIDO = "Puoi portare in cassa da 0 € fino a tutto il contato.";
@@ -142,6 +146,8 @@ public class PuntoIncontroService {
                     cassetto.nome() + ", serata del " + DATA.format(dati.getData()), utenteId);
         }
         serate.inserisci(cassettoId, dati, c, versato, movimento, utenteId);
+        log.info("Serata del {} registrata: cassetto {}, utente {}, entrata in cassa {}", dati.getData(),
+                cassetto.codice(), utenteId, movimento == null ? "nessuna" : "movimento " + movimento);
         return new Esito(c.incasso(), versato, c.resta(versato), cassetto.contoVersamento());
     }
 

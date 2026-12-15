@@ -8,6 +8,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
@@ -21,6 +22,10 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import it.proloconerito.email.EmailNonInviata;
+import it.proloconerito.registro.Azione;
+import it.proloconerito.registro.CampiCambiati;
+import it.proloconerito.registro.Oggetto;
+import it.proloconerito.registro.RegistroAttivita;
 import it.proloconerito.sicurezza.Accessi;
 import it.proloconerito.sicurezza.TokenUtenti;
 import it.proloconerito.sicurezza.UtenteAutenticato;
@@ -41,14 +46,18 @@ public class SociController {
     private final Accessi accessi;
     private final TokenUtenti token;
     private final Clock orologio;
+    private final RegistroAttivita registro;
+    private final TransactionTemplate transazione;
 
     public SociController(SociRepository soci, AccessoSoci accesso, Accessi accessi, TokenUtenti token,
-                          Clock orologio) {
+                          Clock orologio, RegistroAttivita registro, TransactionTemplate transazione) {
         this.soci = soci;
         this.accesso = accesso;
         this.accessi = accessi;
         this.token = token;
         this.orologio = orologio;
+        this.registro = registro;
+        this.transazione = transazione;
     }
 
     @GetMapping
@@ -79,15 +88,19 @@ public class SociController {
     }
 
     @PostMapping
-    public String crea(@Validated @ModelAttribute("form") SocioForm form, BindingResult errori, Model model,
-                       RedirectAttributes redirect) {
+    public String crea(@Validated @ModelAttribute("form") SocioForm form, BindingResult errori,
+                       @AuthenticationPrincipal UtenteAutenticato utente, Model model, RedirectAttributes redirect) {
         controlla(form, null, errori);
         if (errori.hasErrors()) {
             return mostraForm(model, form, null, true);
         }
         long id;
         try {
-            id = soci.inserisci(form);
+            id = transazione.execute(stato -> {
+                long nuovo = soci.inserisci(form);
+                registro.annota(utente.getId(), Azione.SOCIO_INSERITO, Oggetto.SOCIO, nuovo);
+                return nuovo;
+            });
         } catch (DataAccessException e) {
             model.addAttribute("errore", ErroriDatabase.messaggio(e));
             return mostraForm(model, form, null, true);
@@ -125,8 +138,14 @@ public class SociController {
         if (form.getEmail() == null || !form.getEmail().equalsIgnoreCase(Objects.toString(socio.email(), ""))) {
             token.chiudiTutti(id);
         }
+        CampiCambiati cambiati = campiCambiati(socio, form);
         try {
-            soci.aggiorna(id, form);
+            transazione.executeWithoutResult(stato -> {
+                soci.aggiorna(id, form);
+                if (!cambiati.vuoto()) {
+                    registro.annota(utente.getId(), Azione.SOCIO_MODIFICATO, Oggetto.SOCIO, id, cambiati.dettagli());
+                }
+            });
         } catch (DataAccessException e) {
             model.addAttribute("errore", ErroriDatabase.messaggio(e));
             return mostraForm(model, form, socio, puoGestireAccesso);
@@ -145,7 +164,7 @@ public class SociController {
             return "redirect:/soci/" + id;
         }
         try {
-            accessi.invita(id);
+            accessi.invita(id, utente.getId());
             redirect.addFlashAttribute("messaggio", "Invito inviato a " + socio.email()
                     + ": il link vale " + Accessi.DURATA_INVITO.toDays() + " giorni.");
         } catch (EmailNonInviata e) {
@@ -158,13 +177,39 @@ public class SociController {
     @PostMapping("/{id}/accesso")
     public String abilita(@PathVariable long id, @RequestParam boolean attivo,
                           @AuthenticationPrincipal UtenteAutenticato utente, RedirectAttributes redirect) {
-        daGestire(id, utente);
-        soci.impostaAttivo(id, attivo);
+        Socio socio = daGestire(id, utente);
+        if (socio.attivo() != attivo) {
+            transazione.executeWithoutResult(stato -> {
+                soci.impostaAttivo(id, attivo);
+                registro.annota(utente.getId(), attivo ? Azione.ACCESSO_ABILITATO : Azione.ACCESSO_DISABILITATO,
+                        Oggetto.SOCIO, id);
+            });
+        }
         if (!attivo) {
             token.chiudiTutti(id);
         }
         redirect.addFlashAttribute("messaggio", attivo ? "Accesso riabilitato." : "Accesso disabilitato.");
         return "redirect:/soci/" + id;
+    }
+
+    /** Nomi dei campi cambiati, per il registro: mai i valori. */
+    static CampiCambiati campiCambiati(Socio prima, SocioForm dopo) {
+        return CampiCambiati.nuovo()
+                .campo("nome", prima.nome(), dopo.getNome())
+                .campo("cognome", prima.cognome(), dopo.getCognome())
+                .campo("email", prima.email() == null ? null : prima.email().toLowerCase(java.util.Locale.ROOT),
+                        dopo.getEmail() == null ? null : dopo.getEmail().toLowerCase(java.util.Locale.ROOT))
+                .campo("telefono", prima.telefono(), dopo.getTelefono())
+                .campo("codice fiscale", prima.codiceFiscale(), dopo.getCodiceFiscale())
+                .campo("data di nascita", prima.dataNascita(), dopo.getDataNascita())
+                .campo("luogo di nascita", prima.luogoNascita(), dopo.getLuogoNascita())
+                .campo("indirizzo", prima.indirizzo(), dopo.getIndirizzo())
+                .campo("cap", prima.cap(), dopo.getCap())
+                .campo("comune", prima.comune(), dopo.getComune())
+                .campo("provincia", prima.provincia(), dopo.getProvincia())
+                .campo("data di ammissione", prima.dataAmmissione(), dopo.getDataAmmissione())
+                .campo("data di cessazione", prima.dataCessazione(), dopo.getDataCessazione())
+                .campo("note", prima.note(), dopo.getNote());
     }
 
     private void controlla(SocioForm form, Long id, BindingResult errori) {

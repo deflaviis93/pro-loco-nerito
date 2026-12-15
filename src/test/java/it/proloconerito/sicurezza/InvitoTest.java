@@ -51,7 +51,7 @@ class InvitoTest {
 
     private String invita(String indirizzo) {
         long id = prova.nuovo(indirizzo);
-        accessi.invita(id);
+        accessi.invita(id, prova.idAmministratore());
         return email.tokenPer(indirizzo);
     }
 
@@ -109,9 +109,9 @@ class InvitoTest {
     void unNuovoInvitoAnnullaIlPrecedente() throws Exception {
         String indirizzo = prova.emailNuova();
         long id = prova.nuovo(indirizzo);
-        accessi.invita(id);
+        accessi.invita(id, prova.idAmministratore());
         String primo = email.tokenPer(indirizzo);
-        accessi.invita(id);
+        accessi.invita(id, prova.idAmministratore());
         String secondo = email.tokenPer(indirizzo);
 
         mvc.perform(get("/accesso/attiva").param("token", primo)).andExpect(model().attribute("nome", (Object) null));

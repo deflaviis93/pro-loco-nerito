@@ -19,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
@@ -36,6 +37,10 @@ import it.proloconerito.archivio.ArchivioFile;
 import it.proloconerito.archivio.ArchivioNonDisponibile;
 import it.proloconerito.documenti.DocumentiRepository.Filtro;
 import it.proloconerito.archivio.FileRicevuto;
+import it.proloconerito.registro.Azione;
+import it.proloconerito.registro.CampiCambiati;
+import it.proloconerito.registro.Oggetto;
+import it.proloconerito.registro.RegistroAttivita;
 import it.proloconerito.sicurezza.UtenteAutenticato;
 import it.proloconerito.web.ErroriDatabase;
 
@@ -54,14 +59,19 @@ public class DocumentiController {
     private final AccessoDocumenti accesso;
     private final ArchivioFile archivio;
     private final Clock orologio;
+    private final RegistroAttivita registro;
+    private final TransactionTemplate transazione;
 
     public DocumentiController(DocumentiRepository documenti, DocumentiService service, AccessoDocumenti accesso,
-                               ArchivioFile archivio, Clock orologio) {
+                               ArchivioFile archivio, Clock orologio, RegistroAttivita registro,
+                               TransactionTemplate transazione) {
         this.documenti = documenti;
         this.service = service;
         this.accesso = accesso;
         this.archivio = archivio;
         this.orologio = orologio;
+        this.registro = registro;
+        this.transazione = transazione;
     }
 
     @GetMapping
@@ -168,8 +178,20 @@ public class DocumentiController {
         if (errori.hasErrors()) {
             return mostraForm(model, form, d);
         }
+        CampiCambiati cambiati = CampiCambiati.nuovo()
+                .campo("categoria", d.categoria(), form.getCategoria())
+                .campo("titolo", d.titolo(), form.getTitolo())
+                .campo("data", d.dataDocumento(), form.getDataDocumento())
+                .campo("descrizione", d.descrizione(), form.getDescrizione())
+                .campo("visibilità", d.visibilita(), form.getVisibilita());
         try {
-            documenti.aggiorna(id, form);
+            transazione.executeWithoutResult(stato -> {
+                documenti.aggiorna(id, form);
+                if (!cambiati.vuoto()) {
+                    registro.annota(utente.getId(), Azione.DOCUMENTO_MODIFICATO, Oggetto.DOCUMENTO, id,
+                            cambiati.dettagli());
+                }
+            });
         } catch (DataAccessException e) {
             model.addAttribute("errore", ErroriDatabase.messaggio(e));
             return mostraForm(model, form, d);
@@ -181,8 +203,15 @@ public class DocumentiController {
     @PostMapping("/{id}/archivio")
     public String archivia(@PathVariable long id, @RequestParam boolean archiviato,
                            @AuthenticationPrincipal UtenteAutenticato utente, RedirectAttributes redirect) {
-        visibile(id, utente);
-        documenti.impostaArchiviato(id, archiviato);
+        Documento d = visibile(id, utente);
+        if (d.archiviato() != archiviato) {
+            transazione.executeWithoutResult(stato -> {
+                documenti.impostaArchiviato(id, archiviato);
+                registro.annota(utente.getId(),
+                        archiviato ? Azione.DOCUMENTO_ARCHIVIATO : Azione.DOCUMENTO_RIPRISTINATO,
+                        Oggetto.DOCUMENTO, id);
+            });
+        }
         redirect.addFlashAttribute("messaggio", archiviato
                 ? "Documento archiviato: non compare più nell'elenco dei soci."
                 : "Documento ripristinato.");
